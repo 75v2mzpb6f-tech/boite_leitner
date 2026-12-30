@@ -1,0 +1,3477 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Atelier Leitner — Tables de multiplication (Cycle 4 jours)</title>
+
+  <!-- Police ronde très lisible pour l'école primaire (Lexend) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS pour une mise en page fluide et responsive -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js pour la boîte de Leitner en 3D -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- Générateur QR Code 100 % côté client (aucun envoi vers un serveur tiers - RGPD) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- Client Supabase pour la base de données en Union Européenne -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Lexend', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            cream: '#FAF6F0',
+            linen: '#F3ECE1',
+            wood: '#E4D4BE',
+            woodDark: '#C4A882',
+            ink: '#2D3436',
+            muted: '#636E72',
+            terracotta: '#C86D51',
+            terracottaLight: '#F6E4DE',
+            ochre: '#C99049',
+            ochreLight: '#F9EEDB',
+            slateBlue: '#547A8C',
+            slateBlueLight: '#E1ECEF',
+            sage: '#5A8F6B',
+            sageLight: '#E3F0E7',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-cream: #FAF6F0;
+      --surface-card: #FFFFFF;
+      --border-wood: #E4D4BE;
+      --ink: #2D3436;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Lexend', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-cream);
+      color: var(--ink);
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    /* Effet papeterie / bois doux sur les cartes UI */
+    .montessori-card {
+      background: #FFFFFF;
+      border: 1.5px solid #E8DCCB;
+      box-shadow: 0 6px 20px rgba(92, 68, 42, 0.06);
+    }
+
+    /* Boutons tactiles chaleureux pour le pavé numérique */
+    .keypad-btn {
+      background: linear-gradient(180deg, #FFFFFF 0%, #F7F1E7 100%);
+      border: 1.5px solid #DECBB2;
+      box-shadow: 0 4px 0 #D4BE9E, 0 6px 12px rgba(84, 62, 38, 0.08);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.15s ease;
+      user-select: none;
+    }
+    .keypad-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #D4BE9E;
+    }
+
+    .keypad-validate {
+      background: linear-gradient(180deg, #67A07A 0%, #528663 100%);
+      border: 1.5px solid #487858;
+      box-shadow: 0 4px 0 #3D664B, 0 6px 14px rgba(82, 134, 99, 0.25);
+      color: #FFFFFF;
+    }
+    .keypad-validate:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #3D664B;
+    }
+
+    .keypad-clear {
+      background: linear-gradient(180deg, #FAF0EB 0%, #F2DDD4 100%);
+      border: 1.5px solid #DFB7A8;
+      box-shadow: 0 4px 0 #CFA190;
+      color: #A85138;
+    }
+    .keypad-clear:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #CFA190;
+    }
+
+    /* Conteneur Canvas 3D responsive */
+    #leitner-canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 250px;
+      cursor: grab;
+      touch-action: none;
+    }
+    #leitner-canvas-wrap:active {
+      cursor: grabbing;
+    }
+    #leitner-canvas-wrap canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      border-radius: 1rem;
+    }
+
+    /* Animation douce d'apparition */
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-soft {
+      animation: fadeSlideUp 0.28s ease-out forwards;
+    }
+
+    /* Règles dédiées à l'impression A4 de tous les QR Codes en un clic */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 10mm;
+      }
+      body {
+        background: #FFFFFF !important;
+        color: #000000 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only-container {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+      .qr-print-grid {
+        display: grid !important;
+        grid-template-columns: repeat(3, 1fr) !important;
+        gap: 6mm !important;
+      }
+      .qr-print-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        border: 1px dashed #999999 !important;
+        border-radius: 6px !important;
+        padding: 5mm !important;
+        box-shadow: none !important;
+        background: #FFFFFF !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Conteneur principal de l'application -->
+  <div id="app" class="flex-1 flex flex-col w-full"></div>
+
+  <!-- Conteneur de modale personnalisée (remplace totalement alert/confirm) -->
+  <div id="modal-root" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink/40 backdrop-blur-sm p-4 no-print"></div>
+
+  <!-- Conteneur de notifications toast discrètes -->
+  <div id="toast-root" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none no-print"></div>
+
+  <script>
+    /**
+     * ============================================================================
+     * CONFIGURATION SUPABASE (UNION EUROPÉENNE — RGPD)
+     * ============================================================================
+     * Pour déployer votre site (Netlify / Cloudflare Pages) afin que les tablettes
+     * de la classe se connectent automatiquement sans rien taper :
+     * 1. Vérifiez votre Project URL (déjà pré-remplie avec votre projet eu-west-1).
+     * 2. Collez votre Publishable key (sb_publishable_...) ou clé anon ci-dessous.
+     * Si anonKey reste vide, l'application démarre en mode démonstration en mémoire
+     * (et vous pouvez saisir la clé dans l'interface pour tester immédiatement).
+     * ============================================================================
+     */
+    const SUPABASE_CONFIG = {
+      url: 'https://avypoirrwuhritmaqlyv.supabase.co',
+      anonKey: '',
+    };
+
+    // --------------------------------------------------------------------------
+    // 1. UTILITAIRES & GÉNÉRATION D'IDENTIFIANTS (MINIMISATION RGPD)
+    // --------------------------------------------------------------------------
+
+    function generateUUID() {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+        return window.crypto.randomUUID();
+      }
+      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+        const r = (Math.random() * 16) | 0;
+        const v = c === 'x' ? r : (r & 0x3) | 0x8;
+        return v.toString(16);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatDateFr(isoDate) {
+      if (!isoDate) return 'Jamais';
+      try {
+        const d = new Date(isoDate);
+        return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+      } catch (e) {
+        return '—';
+      }
+    }
+
+    function getStudentAccessUrl(qrToken) {
+      try {
+        const base = window.location.origin && window.location.origin !== 'null'
+          ? window.location.origin + window.location.pathname
+          : 'https://atelier-leitner.ecole.fr/';
+        return `${base}?eleve=${encodeURIComponent(qrToken)}`;
+      } catch (e) {
+        return `https://atelier-leitner.ecole.fr/?eleve=${encodeURIComponent(qrToken)}`;
+      }
+    }
+
+    function showToast(message, type = 'info') {
+      const root = document.getElementById('toast-root');
+      if (!root) return;
+      const styles = {
+        success: 'bg-sage text-white border-sage',
+        error: 'bg-terracotta text-white border-terracotta',
+        info: 'bg-ink text-white border-ink',
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium border animate-soft ${styles[type] || styles.info}`;
+      el.textContent = message;
+      root.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3600);
+    }
+
+    function openModal({ title, bodyHtml, confirmText = 'Confirmer', cancelText = 'Annuler', danger = false, hideCancel = false, onConfirm = null }) {
+      const root = document.getElementById('modal-root');
+      if (!root) return;
+      root.innerHTML = `
+        <div class="montessori-card rounded-2xl max-w-md w-full p-6 animate-soft">
+          <h3 class="text-lg font-bold text-ink mb-2">${escapeHtml(title)}</h3>
+          <div class="text-sm text-muted leading-relaxed mb-6">${bodyHtml}</div>
+          <div class="flex justify-end gap-3">
+            ${hideCancel ? '' : `<button id="modal-cancel-btn" class="px-4 py-2.5 rounded-xl border border-wood text-ink text-sm font-medium hover:bg-linen transition">${escapeHtml(cancelText)}</button>`}
+            <button id="modal-confirm-btn" class="px-4 py-2.5 rounded-xl text-white text-sm font-semibold transition ${danger ? 'bg-terracotta hover:opacity-90' : 'bg-sage hover:opacity-90'}">${escapeHtml(confirmText)}</button>
+          </div>
+        </div>
+      `;
+      root.classList.remove('hidden');
+      root.classList.add('flex');
+
+      const close = () => {
+        root.classList.add('hidden');
+        root.classList.remove('flex');
+        root.innerHTML = '';
+      };
+
+      const cancelBtn = document.getElementById('modal-cancel-btn');
+      if (cancelBtn) cancelBtn.onclick = close;
+      document.getElementById('modal-confirm-btn').onclick = () => {
+        const res = typeof onConfirm === 'function' ? onConfirm() : undefined;
+        if (res !== false) close();
+      };
+      root.onclick = (e) => {
+        if (e.target === root) close();
+      };
+    }
+
+    function renderQRCodeInto(container, text, size = 128) {
+      if (!container) return;
+      container.innerHTML = '';
+      try {
+        if (typeof window.QRCode !== 'undefined') {
+          new window.QRCode(container, {
+            text: text,
+            width: size,
+            height: size,
+            colorDark: '#2D3436',
+            colorLight: '#FFFFFF',
+            correctLevel: window.QRCode.CorrectLevel.M,
+          });
+          return;
+        }
+      } catch (err) {
+        console.warn('Fallback QR Code activé :', err);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = '#2D3436';
+      const grid = 21;
+      const cell = Math.floor(size / grid);
+      let hash = 2166136261;
+      for (let i = 0; i < text.length; i++) {
+        hash ^= text.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      const drawFinder = (gx, gy) => {
+        ctx.fillStyle = '#2D3436';
+        ctx.fillRect(gx * cell, gy * cell, 7 * cell, 7 * cell);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect((gx + 1) * cell, (gy + 1) * cell, 5 * cell, 5 * cell);
+        ctx.fillStyle = '#2D3436';
+        ctx.fillRect((gx + 2) * cell, (gy + 2) * cell, 3 * cell, 3 * cell);
+      };
+      drawFinder(0, 0);
+      drawFinder(grid - 7, 0);
+      drawFinder(0, grid - 7);
+      for (let r = 0; r < grid; r++) {
+        for (let c = 0; c < grid; c++) {
+          const inFinder = (r < 8 && c < 8) || (r < 8 && c >= grid - 8) || (r >= grid - 8 && c < 8);
+          if (inFinder) continue;
+          const bit = ((hash >>> ((r * 5 + c * 3) % 24)) ^ (r * 13 + c * 7)) & 1;
+          if (bit) ctx.fillRect(c * cell, r * cell, cell, cell);
+        }
+      }
+      container.appendChild(canvas);
+    }
+
+    // --------------------------------------------------------------------------
+    // 2. ALGORITHME DES BOÎTES DE LEITNER SUR 4 JOURS
+    // --------------------------------------------------------------------------
+
+    const DEFAULT_SETTINGS = {
+      tables: [2, 3, 4, 5, 6, 7, 8, 9, 10],
+      order: [2, 5, 10, 3, 4, 6, 7, 8, 9, 1],
+      dailyNewCards: 4,
+    };
+
+    const LEITNER_CYCLE_PLAN = {
+      1: { label: 'Jour 1', boxes: [1], desc: 'Case 1 + nouvelles cartes' },
+      2: { label: 'Jour 2', boxes: [2, 1], desc: 'Case 2, Case 1 + nouvelles cartes' },
+      3: { label: 'Jour 3', boxes: [3, 1], desc: 'Case 3, Case 1 + nouvelles cartes' },
+      4: { label: 'Jour 4', boxes: [4, 2, 1], desc: 'Case 4, Case 2, Case 1 + nouvelles cartes' },
+    };
+
+    // Palette dédiée : chaque case a sa couleur pastel de cartes, conservée quand la carte sort de la boîte
+    const BOX_META = {
+      1: {
+        name: 'Case 1',
+        freq: 'Chaque jour',
+        hex: '#D49A14',
+        bannerBg: '#F4C948',
+        bannerText: '#423000',
+        cardBg: '#FFF3B0',     // Jaune pâle
+        cardEdge: '#DFC15B',
+        cardText: '#3A2E00',
+        bg: 'bg-[#FFF5C2]',
+        text: 'text-[#8C6400]',
+        border: 'border-[#E6C54E]',
+      },
+      2: {
+        name: 'Case 2',
+        freq: 'Tous les 2 jours',
+        hex: '#3178AD',
+        bannerBg: '#2F76A8',
+        bannerText: '#FFFFFF',
+        cardBg: '#CEE8FA',     // Bleu pâle
+        cardEdge: '#80B6DC',
+        cardText: '#163B57',
+        bg: 'bg-[#DCF0FD]',
+        text: 'text-[#215A85]',
+        border: 'border-[#89BFE3]',
+      },
+      3: {
+        name: 'Case 3',
+        freq: 'Tous les 3 jours',
+        hex: '#7A56AD',
+        bannerBg: '#7350A6',
+        bannerText: '#FFFFFF',
+        cardBg: '#E9DCFA',     // Lilas pâle
+        cardEdge: '#B69BDA',
+        cardText: '#372059',
+        bg: 'bg-[#F0E6FC]',
+        text: 'text-[#5E3E8C]',
+        border: 'border-[#BFA4E2]',
+      },
+      4: {
+        name: 'Case 4',
+        freq: 'Tous les 4 jours',
+        hex: '#46885D',
+        bannerBg: '#3F7E55',
+        bannerText: '#FFFFFF',
+        cardBg: '#D4F0DC',     // Vert pâle
+        cardEdge: '#85C097',
+        cardText: '#1B462B',
+        bg: 'bg-[#E1F5E7]',
+        text: 'text-[#2F6A44]',
+        border: 'border-[#94CBA5]',
+      },
+      5: {
+        name: 'Maîtrisées',
+        freq: 'Consolidées',
+        hex: '#2F6642',
+        bannerBg: '#2F6642',
+        bannerText: '#FFFFFF',
+        cardBg: '#C0E6CC',
+        cardEdge: '#66A37A',
+        cardText: '#163A23',
+        bg: 'bg-[#D3EEDC]',
+        text: 'text-[#245335]',
+        border: 'border-[#7CB890]',
+      },
+    };
+
+    const LeitnerEngine = {
+      buildDailySession(student, teacher, cardsMap = {}) {
+        const day = Math.min(Math.max(student.currentCycleDay || 1, 1), 4);
+        const plan = LEITNER_CYCLE_PLAN[day] || LEITNER_CYCLE_PLAN[1];
+        const settings = student.customSettings || (teacher && teacher.defaultSettings) || DEFAULT_SETTINGS;
+
+        const activeTables = Array.isArray(settings.tables) && settings.tables.length > 0 ? settings.tables : DEFAULT_SETTINGS.tables;
+        const baseOrder = Array.isArray(settings.order) && settings.order.length > 0 ? settings.order : DEFAULT_SETTINGS.order;
+        const orderedTables = baseOrder.filter((t) => activeTables.includes(t));
+        activeTables.forEach((t) => {
+          if (!orderedTables.includes(t)) orderedTables.push(t);
+        });
+
+        const queue = [];
+        const allCards = Object.values(cardsMap || {});
+
+        // 1. Cartes de révision des cases prévues aujourd'hui (de la case la plus élevée vers la Case 1)
+        plan.boxes.forEach((boxNum) => {
+          const cardsInBox = allCards
+            .filter((c) => c.box === boxNum)
+            .sort((a, b) => (a.factorA - b.factorA) || (a.factorB - b.factorB));
+
+          cardsInBox.forEach((c) => {
+            queue.push({
+              key: c.key || `${c.factorA}x${c.factorB}`,
+              factorA: c.factorA,
+              factorB: c.factorB,
+              box: c.box,
+              sourceBox: c.box,
+              isNewCard: false,
+            });
+          });
+        });
+
+        // 2. Nouvelles cartes du jour selon l'ordre exact configuré par l'enseignant
+        const quota = Math.max(0, Math.min(10, parseInt(settings.dailyNewCards, 10) || 4));
+        let addedNew = 0;
+        for (const factorA of orderedTables) {
+          for (let factorB = 1; factorB <= 10; factorB++) {
+            if (addedNew >= quota) break;
+            const key = `${factorA}x${factorB}`;
+            if (!cardsMap[key]) {
+              queue.push({
+                key,
+                factorA,
+                factorB,
+                box: 1,
+                sourceBox: 1,
+                isNewCard: true,
+              });
+              addedNew++;
+            }
+          }
+          if (addedNew >= quota) break;
+        }
+
+        return { day, plan, queue };
+      },
+
+      computeNextBox(currentBox, isCorrect) {
+        if (!isCorrect) return 1;
+        if (!currentBox || currentBox <= 1) return 2;
+        if (currentBox < 4) return currentBox + 1;
+        return 5;
+      },
+
+      getStudentStats(student, cardsMap = {}) {
+        const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+        let totalCards = 0;
+        let attempts = 0;
+        let errors = 0;
+        const list = Object.values(cardsMap || {});
+
+        list.forEach((c) => {
+          if (counts[c.box] !== undefined) counts[c.box]++;
+          totalCards++;
+          attempts += c.attempts || 0;
+          errors += c.errors || 0;
+        });
+
+        const successRate = attempts > 0 ? Math.round(((attempts - errors) / attempts) * 100) : null;
+        const difficult = list
+          .filter((c) => (c.errors || 0) > 0)
+          .sort((a, b) => (b.errors - a.errors) || (a.box - b.box))
+          .slice(0, 6);
+
+        return { counts, totalCards, attempts, errors, successRate, difficult };
+      },
+    };
+
+    // --------------------------------------------------------------------------
+    // 3. ÉTAT EN MÉMOIRE, DONNÉES DÉMO & COUCHE SUPABASE (LECTURES / ÉCRITURES)
+    // --------------------------------------------------------------------------
+
+    function createDemoCards(profile) {
+      const map = {};
+      const now = new Date().toISOString();
+      const add = (a, b, box, attempts, errors) => {
+        map[`${a}x${b}`] = {
+          key: `${a}x${b}`,
+          factorA: a,
+          factorB: b,
+          box,
+          attempts,
+          errors,
+          lastReviewedAt: now,
+        };
+      };
+
+      if (profile === 'avance') {
+        for (let m = 1; m <= 10; m++) add(2, m, 5, 4, 0);
+        for (let m = 1; m <= 10; m++) add(5, m, m <= 7 ? 5 : 4, 3, 0);
+        for (let m = 1; m <= 8; m++) add(3, m, m % 3 === 0 ? 2 : 3, 3, m === 7 ? 2 : 0);
+        add(3, 9, 1, 3, 2);
+        add(4, 6, 1, 2, 1);
+      } else if (profile === 'intermediaire') {
+        for (let m = 1; m <= 10; m++) add(2, m, m <= 6 ? 4 : 3, 3, 0);
+        for (let m = 1; m <= 7; m++) add(5, m, m <= 3 ? 3 : 2, 2, m === 6 ? 1 : 0);
+        add(5, 8, 1, 3, 2);
+        add(5, 9, 1, 2, 1);
+        add(3, 4, 1, 1, 1);
+      } else if (profile === 'debutant') {
+        add(2, 1, 3, 2, 0);
+        add(2, 2, 3, 2, 0);
+        add(2, 3, 2, 2, 0);
+        add(2, 4, 2, 1, 0);
+        add(2, 5, 1, 2, 1);
+        add(2, 6, 1, 3, 2);
+        add(2, 7, 1, 2, 2);
+      } else {
+        for (let m = 1; m <= 10; m++) add(2, m, 4, 3, 0);
+        for (let m = 1; m <= 5; m++) add(5, m, 2, 2, 0);
+        add(6, 7, 1, 4, 3);
+        add(7, 8, 1, 3, 2);
+      }
+      return map;
+    }
+
+    const demoTeacher1Id = 'teacher-claire-ce2';
+    const demoTeacher2Id = 'teacher-thomas-cm1';
+
+    function createInitialDemoData() {
+      return {
+        teachers: [
+          {
+            id: demoTeacher1Id,
+            name: 'Mme Claire Martin',
+            email: 'claire.martin@ecole.fr',
+            password: 'demo',
+            schoolClass: 'CE2 — Classe des Chênes',
+            defaultSettings: {
+              tables: [2, 3, 4, 5, 6, 7, 8, 9, 10],
+              order: [2, 5, 10, 3, 4, 6, 7, 8, 9, 1],
+              dailyNewCards: 4,
+            },
+            createdAt: '2026-09-02T08:30:00Z',
+          },
+          {
+            id: demoTeacher2Id,
+            name: 'M. Thomas Bernard',
+            email: 'thomas.bernard@ecole.fr',
+            password: 'demo',
+            schoolClass: 'CM1 — Classe des Érables',
+            defaultSettings: {
+              tables: [3, 4, 6, 7, 8, 9],
+              order: [3, 4, 6, 7, 8, 9, 2, 5, 10, 1],
+              dailyNewCards: 5,
+            },
+            createdAt: '2026-09-02T08:45:00Z',
+          },
+        ],
+        students: [
+          { id: 'stu-1', teacherId: demoTeacher1Id, firstName: 'Léo', qrToken: 'b4a1e802-1c9d-4a12-90ab-001122334401', currentCycleDay: 2, lastSessionDate: '2026-12-18T10:15:00Z', customSettings: null },
+          { id: 'stu-2', teacherId: demoTeacher1Id, firstName: 'Emma', qrToken: 'c7f2d310-4b8e-4f21-81cd-001122334402', currentCycleDay: 4, lastSessionDate: '2026-12-19T14:20:00Z', customSettings: null },
+          { id: 'stu-3', teacherId: demoTeacher1Id, firstName: 'Lucas', qrToken: 'd9e3c421-5a7f-4e32-92ef-001122334403', currentCycleDay: 1, lastSessionDate: '2026-12-17T09:40:00Z', customSettings: { tables: [2, 5, 10], order: [2, 5, 10, 3, 4, 6, 7, 8, 9, 1], dailyNewCards: 2 } },
+          { id: 'stu-4', teacherId: demoTeacher1Id, firstName: 'Jade', qrToken: 'e1a4b532-6c6a-4d43-a301-001122334404', currentCycleDay: 3, lastSessionDate: '2026-12-19T11:05:00Z', customSettings: null },
+          { id: 'stu-5', teacherId: demoTeacher1Id, firstName: 'Gabriel', qrToken: 'f2b5a643-7d5b-4c54-b412-001122334405', currentCycleDay: 2, lastSessionDate: '2026-12-16T15:00:00Z', customSettings: null },
+          { id: 'stu-6', teacherId: demoTeacher1Id, firstName: 'Chloé', qrToken: 'a3c69754-8e4c-4b65-c523-001122334406', currentCycleDay: 1, lastSessionDate: null, customSettings: null },
+          { id: 'stu-7', teacherId: demoTeacher2Id, firstName: 'Camille', qrToken: '11d78865-9f3d-4a76-d634-001122334407', currentCycleDay: 3, lastSessionDate: '2026-12-19T09:30:00Z', customSettings: null },
+          { id: 'stu-8', teacherId: demoTeacher2Id, firstName: 'Arthur', qrToken: '22e87976-0a2e-4987-e745-001122334408', currentCycleDay: 4, lastSessionDate: '2026-12-18T14:10:00Z', customSettings: null },
+          { id: 'stu-9', teacherId: demoTeacher2Id, firstName: 'Maëlys', qrToken: '33f96a87-1b1f-4898-f856-001122334409', currentCycleDay: 2, lastSessionDate: '2026-12-17T10:50:00Z', customSettings: null },
+        ],
+        cardsByStudent: {
+          'stu-1': createDemoCards('intermediaire'),
+          'stu-2': createDemoCards('avance'),
+          'stu-3': createDemoCards('debutant'),
+          'stu-4': createDemoCards('mix'),
+          'stu-5': createDemoCards('intermediaire'),
+          'stu-6': {},
+          'stu-7': createDemoCards('avance'),
+          'stu-8': createDemoCards('mix'),
+          'stu-9': createDemoCards('intermediaire'),
+        },
+      };
+    }
+
+    const initialDemo = createInitialDemoData();
+
+    const AppState = {
+      view: 'home', // 'home' | 'teacher-auth' | 'teacher' | 'student' | 'print-qr'
+      teacherTab: 'students', // 'students' | 'settings' | 'results' | 'rgpd'
+      currentTeacherId: null,
+      currentStudentId: null,
+      selectedResultStudentId: null,
+      differentiationStudentId: null,
+      isLoading: false,
+
+      supabaseConfig: {
+        url: SUPABASE_CONFIG.url || '',
+        anonKey: SUPABASE_CONFIG.anonKey || '',
+        connected: false,
+        client: null,
+      },
+
+      teachers: initialDemo.teachers,
+      students: initialDemo.students,
+      cardsByStudent: initialDemo.cardsByStudent,
+      session: null,
+    };
+
+    function isCloudMode() {
+      return Boolean(AppState.supabaseConfig.connected && AppState.supabaseConfig.client);
+    }
+
+    function getSb() {
+      return AppState.supabaseConfig.client;
+    }
+
+    function mapSettingsRow(row) {
+      if (!row) return JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+      return {
+        tables: Array.isArray(row.active_tables) && row.active_tables.length > 0 ? row.active_tables : [...DEFAULT_SETTINGS.tables],
+        order: Array.isArray(row.tables_order) && row.tables_order.length > 0 ? row.tables_order : [...DEFAULT_SETTINGS.order],
+        dailyNewCards: row.daily_new_cards || 4,
+      };
+    }
+
+    function mapCardsRowsToMap(rows) {
+      const map = {};
+      (rows || []).forEach((c) => {
+        const key = `${c.factor_a}x${c.factor_b}`;
+        map[key] = {
+          key,
+          factorA: c.factor_a,
+          factorB: c.factor_b,
+          box: c.box,
+          attempts: c.attempts || 0,
+          errors: c.errors || 0,
+          lastReviewedAt: c.last_reviewed_at,
+        };
+      });
+      return map;
+    }
+
+    function initSupabaseClient(url, anonKey, persistInSession = false) {
+      if (!url || !anonKey) return false;
+      if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+        showToast('Bibliothèque Supabase indisponible (vérifiez votre connexion Internet).', 'error');
+        return false;
+      }
+      const cleanUrl = url.trim().replace(/\/+$/, '');
+      const cleanKey = anonKey.trim();
+      const client = window.supabase.createClient(cleanUrl, cleanKey, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+        },
+      });
+      AppState.supabaseConfig = {
+        url: cleanUrl,
+        anonKey: cleanKey,
+        connected: true,
+        client,
+      };
+      if (persistInSession) {
+        try {
+          sessionStorage.setItem('leitner_sb_url', cleanUrl);
+          sessionStorage.setItem('leitner_sb_key', cleanKey);
+        } catch (e) { /* ignore sandbox */ }
+      }
+      return true;
+    }
+
+    function disconnectSupabaseToDemo() {
+      const sb = getSb();
+      if (sb) {
+        sb.auth.signOut().catch(() => {});
+      }
+      try {
+        sessionStorage.removeItem('leitner_sb_url');
+        sessionStorage.removeItem('leitner_sb_key');
+      } catch (e) { /* ignore */ }
+      const demo = createInitialDemoData();
+      AppState.supabaseConfig = {
+        url: SUPABASE_CONFIG.url || '',
+        anonKey: '',
+        connected: false,
+        client: null,
+      };
+      AppState.teachers = demo.teachers;
+      AppState.students = demo.students;
+      AppState.cardsByStudent = demo.cardsByStudent;
+      AppState.currentTeacherId = null;
+      AppState.currentStudentId = null;
+      AppState.session = null;
+      AppState.view = 'home';
+      showToast('Retour au mode démonstration local.', 'info');
+      renderApp();
+    }
+
+    /** Charge toutes les données de la classe d'un enseignant connecté depuis Supabase */
+    async function loadTeacherCloudData(user) {
+      const sb = getSb();
+      if (!sb || !user) return false;
+      AppState.isLoading = true;
+      renderApp();
+
+      try {
+        // 1. Profil enseignant (création de secours si le trigger n'existait pas encore)
+        let { data: teacherRow, error: tErr } = await sb
+          .from('teachers')
+          .select('*')
+          .eq('id', user.id)
+          .maybeSingle();
+        if (tErr) throw tErr;
+
+        if (!teacherRow) {
+          const fallbackName = (user.user_metadata && user.user_metadata.display_name) || (user.email ? user.email.split('@')[0] : 'Enseignant');
+          const fallbackClass = (user.user_metadata && user.user_metadata.school_class) || 'Ma classe';
+          const { data: created, error: createErr } = await sb
+            .from('teachers')
+            .insert({ id: user.id, display_name: fallbackName, school_class: fallbackClass })
+            .select()
+            .single();
+          if (createErr) throw createErr;
+          teacherRow = created;
+        }
+
+        // 2. Réglages (classe + différenciations élèves)
+        const { data: settingsRows, error: sErr } = await sb
+          .from('settings')
+          .select('*')
+          .eq('teacher_id', user.id);
+        if (sErr) throw sErr;
+
+        let classSettingsRow = (settingsRows || []).find((r) => r.student_id === null);
+        if (!classSettingsRow) {
+          const { data: createdSet, error: csErr } = await sb
+            .from('settings')
+            .insert({
+              teacher_id: user.id,
+              student_id: null,
+              active_tables: DEFAULT_SETTINGS.tables,
+              tables_order: DEFAULT_SETTINGS.order,
+              daily_new_cards: DEFAULT_SETTINGS.dailyNewCards,
+            })
+            .select()
+            .single();
+          if (!csErr) classSettingsRow = createdSet;
+        }
+
+        const customByStudentId = {};
+        (settingsRows || []).forEach((r) => {
+          if (r.student_id) customByStudentId[r.student_id] = mapSettingsRow(r);
+        });
+
+        // 3. Élèves de la classe
+        const { data: studentRows, error: stErr } = await sb
+          .from('students')
+          .select('*')
+          .eq('teacher_id', user.id)
+          .order('created_at', { ascending: true });
+        if (stErr) throw stErr;
+
+        // 4. Progression des cartes (paginée par tranches de 1000 pour supporter 30+ élèves × 100 cartes)
+        const cardsByStudent = {};
+        (studentRows || []).forEach((s) => {
+          cardsByStudent[s.id] = {};
+        });
+
+        const studentIds = (studentRows || []).map((s) => s.id);
+        if (studentIds.length > 0) {
+          let from = 0;
+          const pageSize = 1000;
+          while (true) {
+            const { data: cardChunk, error: cErr } = await sb
+              .from('cards_progress')
+              .select('*')
+              .in('student_id', studentIds)
+              .range(from, from + pageSize - 1);
+            if (cErr) throw cErr;
+            (cardChunk || []).forEach((c) => {
+              if (!cardsByStudent[c.student_id]) cardsByStudent[c.student_id] = {};
+              const key = `${c.factor_a}x${c.factor_b}`;
+              cardsByStudent[c.student_id][key] = {
+                key,
+                factorA: c.factor_a,
+                factorB: c.factor_b,
+                box: c.box,
+                attempts: c.attempts || 0,
+                errors: c.errors || 0,
+                lastReviewedAt: c.last_reviewed_at,
+              };
+            });
+            if (!cardChunk || cardChunk.length < pageSize) break;
+            from += pageSize;
+          }
+        }
+
+        // Hydratation de AppState avec les vraies données de la base
+        AppState.teachers = [
+          {
+            id: teacherRow.id,
+            name: teacherRow.display_name,
+            email: user.email || '',
+            schoolClass: teacherRow.school_class,
+            defaultSettings: mapSettingsRow(classSettingsRow),
+            createdAt: teacherRow.created_at,
+          },
+        ];
+        AppState.students = (studentRows || []).map((s) => ({
+          id: s.id,
+          teacherId: s.teacher_id,
+          firstName: s.first_name,
+          qrToken: s.qr_token,
+          currentCycleDay: s.current_cycle_day || 1,
+          lastSessionDate: s.last_session_at,
+          customSettings: customByStudentId[s.id] || null,
+        }));
+        AppState.cardsByStudent = cardsByStudent;
+        AppState.currentTeacherId = teacherRow.id;
+        return true;
+      } catch (err) {
+        console.error('Erreur chargement Supabase :', err);
+        showToast(`Erreur Supabase : ${err.message || 'vérifiez le script SQL et votre clé publique.'}`, 'error');
+        return false;
+      } finally {
+        AppState.isLoading = false;
+      }
+    }
+
+    /** Enregistre dans Supabase les réglages communs de la classe ou d'un élève */
+    async function persistSettingsToCloud(teacherId, studentId, settingsObj) {
+      if (!isCloudMode()) return true;
+      const sb = getSb();
+      try {
+        let query = sb.from('settings').select('id').eq('teacher_id', teacherId);
+        query = studentId ? query.eq('student_id', studentId) : query.is('student_id', null);
+        const { data: existing, error: selErr } = await query.maybeSingle();
+        if (selErr) throw selErr;
+
+        const payload = {
+          teacher_id: teacherId,
+          student_id: studentId || null,
+          active_tables: settingsObj.tables,
+          tables_order: settingsObj.order,
+          daily_new_cards: settingsObj.dailyNewCards,
+          updated_at: new Date().toISOString(),
+        };
+
+        if (existing) {
+          const { error: upErr } = await sb.from('settings').update(payload).eq('id', existing.id);
+          if (upErr) throw upErr;
+        } else {
+          const { error: insErr } = await sb.from('settings').insert(payload);
+          if (insErr) throw insErr;
+        }
+        return true;
+      } catch (err) {
+        console.error('Erreur sauvegarde réglages :', err);
+        showToast(`Sauvegarde impossible : ${err.message}`, 'error');
+        return false;
+      }
+    }
+
+    // Accesseurs rapides
+    function getCurrentTeacher() {
+      return AppState.teachers.find((t) => t.id === AppState.currentTeacherId) || null;
+    }
+    function getTeacherStudents(teacherId) {
+      return AppState.students.filter((s) => s.teacherId === teacherId);
+    }
+    function getStudentById(id) {
+      return AppState.students.find((s) => s.id === id) || null;
+    }
+    function getStudentByToken(token) {
+      return AppState.students.find((s) => s.qrToken === token) || null;
+    }
+
+    // --------------------------------------------------------------------------
+    // 4. BOÎTE DE LEITNER EN 3D ANIMÉE (THREE.JS — ESTHÉTIQUE MONTESSORI BOIS)
+    // --------------------------------------------------------------------------
+
+    class LeitnerBox3D {
+      constructor(containerEl) {
+        this.container = containerEl;
+        this.scene = null;
+        this.camera = null;
+        this.renderer = null;
+        this.boxGroup = null;
+        this.stackGroups = { 1: null, 2: null, 3: null, 4: null };
+        this.badgeMeshes = {};
+        this.activeCard = null;
+        this.activeCardMat = null;
+        this.activeCardSideMat = null;
+        this.activeCardBackMat = null;
+        this.activeCardBox = 1;
+        this.animState = 'idle';
+        this.animStart = 0;
+        this.animDuration = 700;
+        this.animFromPos = new THREE.Vector3();
+        this.animToPos = new THREE.Vector3();
+        this.animFromRot = new THREE.Euler();
+        this.animToRot = new THREE.Euler();
+        this.animCallback = null;
+        this.clockTime = 0;
+        this.rafId = null;
+        this.ro = null;
+        this.resizeObserver = null;
+        this.pointerCleanup = [];
+
+        this.compartmentX = { 1: -2.4, 2: -0.8, 3: 0.8, 4: 2.4 };
+
+        this.targetRotY = 0;
+        this.targetRotX = 0.06;
+        this.currentRotY = 0;
+        this.currentRotX = 0.06;
+        this.isDragging = false;
+        this.lastPointer = { x: 0, y: 0 };
+
+        this.init();
+      }
+
+      init() {
+        if (!this.container || typeof THREE === 'undefined') return;
+        const width = this.container.clientWidth || 500;
+        const height = this.container.clientHeight || 320;
+
+        this.scene = new THREE.Scene();
+
+        this.camera = new THREE.PerspectiveCamera(36, width / height, 0.5, 60);
+        this.updateCameraFraming(width, height);
+
+        this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        this.renderer.setSize(width, height);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.container.innerHTML = '';
+        this.container.appendChild(this.renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight(0xFFF6EA, 0.72);
+        this.scene.add(ambientLight);
+
+        const hemiLight = new THREE.HemisphereLight(0xFFFBF5, 0x8E643D, 0.42);
+        this.scene.add(hemiLight);
+
+        const keyLight = new THREE.DirectionalLight(0xFFF4E2, 0.82);
+        keyLight.position.set(5, 9, 7);
+        keyLight.castShadow = true;
+        keyLight.shadow.mapSize.width = 1024;
+        keyLight.shadow.mapSize.height = 1024;
+        keyLight.shadow.camera.near = 1;
+        keyLight.shadow.camera.far = 25;
+        keyLight.shadow.camera.left = -6;
+        keyLight.shadow.camera.right = 6;
+        keyLight.shadow.camera.top = 5;
+        keyLight.shadow.camera.bottom = -4;
+        keyLight.shadow.bias = -0.0005;
+        this.scene.add(keyLight);
+
+        const fillLight = new THREE.DirectionalLight(0xEEF4F7, 0.28);
+        fillLight.position.set(-5, 4, 5);
+        this.scene.add(fillLight);
+
+        this.boxGroup = new THREE.Group();
+        this.scene.add(this.boxGroup);
+
+        const shadowFloor = new THREE.Mesh(
+          new THREE.PlaneGeometry(14, 8),
+          new THREE.ShadowMaterial({ opacity: 0.14 })
+        );
+        shadowFloor.rotation.x = -Math.PI / 2;
+        shadowFloor.position.y = -0.81;
+        shadowFloor.receiveShadow = true;
+        this.boxGroup.add(shadowFloor);
+
+        this.buildWoodenBox();
+        this.buildActiveCardMesh();
+        this.bindPointerEvents();
+
+        this.resizeObserver = () => this.handleResize();
+        window.addEventListener('resize', this.resizeObserver);
+        if (typeof ResizeObserver !== 'undefined') {
+          this.ro = new ResizeObserver(() => this.handleResize());
+          this.ro.observe(this.container);
+        }
+
+        this.animate();
+      }
+
+      updateCameraFraming(width, height) {
+        if (!this.camera) return;
+        const aspect = Math.max(0.45, width / Math.max(1, height));
+        this.camera.aspect = aspect;
+        this.camera.updateProjectionMatrix();
+
+        const vFovRad = THREE.MathUtils.degToRad(this.camera.fov);
+        const tanHalfV = Math.tan(vFovRad / 2);
+        const tanHalfH = tanHalfV * aspect;
+
+        const distForWidth = 3.66 / tanHalfH + 1.15;
+        const distForHeight = 1.96 / tanHalfV + 1.05;
+        const dist = Math.max(distForWidth, distForHeight, 7.0);
+
+        const elevationAngle = 0.44;
+        const lookY = 0.62;
+        this.camera.position.set(
+          0,
+          lookY + Math.sin(elevationAngle) * dist,
+          Math.cos(elevationAngle) * dist
+        );
+        this.camera.lookAt(0, lookY, 0);
+      }
+
+      buildWoodenBox() {
+        const woodMain = new THREE.MeshStandardMaterial({ color: 0xAD8255, roughness: 0.72, metalness: 0.03 });
+        const woodDark = new THREE.MeshStandardMaterial({ color: 0x8E643D, roughness: 0.78, metalness: 0.03 });
+        const woodTrim = new THREE.MeshStandardMaterial({ color: 0x76502E, roughness: 0.68, metalness: 0.04 });
+        const woodInner = new THREE.MeshStandardMaterial({ color: 0xCBB089, roughness: 0.88, metalness: 0.0 });
+
+        const boxW = 6.8;
+        const boxD = 2.4;
+        const wallT = 0.18;
+        const bottomT = 0.16;
+        const baseTopY = -0.64;
+        const innerW = boxW - wallT * 2;
+        const innerD = boxD - wallT * 2;
+        const backH = 1.66;
+        const sideH = 1.46;
+        const frontH = 1.06;
+        const trimH = 0.05;
+        const eps = 0.002;
+
+        const bottom = new THREE.Mesh(new THREE.BoxGeometry(boxW, bottomT, boxD), woodDark);
+        bottom.position.set(0, baseTopY - bottomT / 2, 0);
+        bottom.castShadow = true;
+        bottom.receiveShadow = true;
+        this.boxGroup.add(bottom);
+
+        const feltH = 0.02;
+        const felt = new THREE.Mesh(new THREE.BoxGeometry(innerW - 0.03, feltH, innerD - 0.03), woodInner);
+        felt.position.set(0, baseTopY + eps + feltH / 2, 0);
+        felt.receiveShadow = true;
+        this.boxGroup.add(felt);
+
+        const sideGeo = new THREE.BoxGeometry(wallT, sideH, boxD);
+        const sideTrimGeo = new THREE.BoxGeometry(wallT, trimH, boxD);
+
+        const leftWall = new THREE.Mesh(sideGeo, woodDark);
+        leftWall.position.set(-boxW / 2 + wallT / 2, baseTopY + eps + sideH / 2, 0);
+        leftWall.castShadow = true;
+        this.boxGroup.add(leftWall);
+
+        const leftTrim = new THREE.Mesh(sideTrimGeo, woodTrim);
+        leftTrim.position.set(-boxW / 2 + wallT / 2, baseTopY + eps + sideH + trimH / 2 + eps, 0);
+        this.boxGroup.add(leftTrim);
+
+        const rightWall = new THREE.Mesh(sideGeo, woodDark);
+        rightWall.position.set(boxW / 2 - wallT / 2, baseTopY + eps + sideH / 2, 0);
+        rightWall.castShadow = true;
+        this.boxGroup.add(rightWall);
+
+        const rightTrim = new THREE.Mesh(sideTrimGeo, woodTrim);
+        rightTrim.position.set(boxW / 2 - wallT / 2, baseTopY + eps + sideH + trimH / 2 + eps, 0);
+        this.boxGroup.add(rightTrim);
+
+        const spanW = innerW - eps * 2;
+        const back = new THREE.Mesh(new THREE.BoxGeometry(spanW, backH, wallT), woodMain);
+        back.position.set(0, baseTopY + eps + backH / 2, -boxD / 2 + wallT / 2);
+        back.castShadow = true;
+        this.boxGroup.add(back);
+
+        const backTrim = new THREE.Mesh(new THREE.BoxGeometry(spanW, trimH, wallT), woodTrim);
+        backTrim.position.set(0, baseTopY + eps + backH + trimH / 2 + eps, -boxD / 2 + wallT / 2);
+        this.boxGroup.add(backTrim);
+
+        const front = new THREE.Mesh(new THREE.BoxGeometry(spanW, frontH, wallT), woodMain);
+        front.position.set(0, baseTopY + eps + frontH / 2, boxD / 2 - wallT / 2);
+        front.castShadow = true;
+        this.boxGroup.add(front);
+
+        const frontTrim = new THREE.Mesh(new THREE.BoxGeometry(spanW, trimH, wallT), woodTrim);
+        frontTrim.position.set(0, baseTopY + eps + frontH + trimH / 2 + eps, boxD / 2 - wallT / 2);
+        this.boxGroup.add(frontTrim);
+
+        const divH = 1.32;
+        const divTrimH = 0.04;
+        const divDepth = innerD - 0.02;
+        const divGeo = new THREE.BoxGeometry(0.12, divH, divDepth);
+        const divTrimGeo = new THREE.BoxGeometry(0.12, divTrimH, divDepth);
+        [-1.6, 0, 1.6].forEach((xPos) => {
+          const divider = new THREE.Mesh(divGeo, woodDark);
+          divider.position.set(xPos, baseTopY + eps + feltH + eps + divH / 2, 0);
+          divider.castShadow = true;
+          this.boxGroup.add(divider);
+
+          const divTrim = new THREE.Mesh(divTrimGeo, woodTrim);
+          divTrim.position.set(xPos, baseTopY + eps + feltH + eps + divH + divTrimH / 2 + eps, 0);
+          this.boxGroup.add(divTrim);
+        });
+
+        [1, 2, 3, 4].forEach((num) => {
+          const x = this.compartmentX[num];
+          const tex = this.createBadgeTexture(num, 0);
+          const badgeMat = new THREE.MeshStandardMaterial({
+            map: tex,
+            roughness: 0.45,
+            transparent: true,
+            alphaTest: 0.1,
+          });
+          const badge = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.86), badgeMat);
+          badge.position.set(x, baseTopY + frontH / 2, boxD / 2 + 0.028);
+          this.boxGroup.add(badge);
+          this.badgeMeshes[num] = badge;
+
+          const stackGroup = new THREE.Group();
+          stackGroup.position.set(x, -0.58, 0);
+          this.boxGroup.add(stackGroup);
+          this.stackGroups[num] = stackGroup;
+        });
+      }
+
+      createBadgeTexture(boxNum, count) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 312;
+        const ctx = canvas.getContext('2d');
+        const meta = BOX_META[boxNum];
+
+        ctx.clearRect(0, 0, 512, 312);
+
+        ctx.save();
+        this.roundRect(ctx, 10, 10, 492, 292, 36);
+        ctx.fillStyle = meta.cardBg;
+        ctx.fill();
+        ctx.clip();
+
+        ctx.fillStyle = meta.bannerBg;
+        ctx.fillRect(10, 10, 492, 134);
+
+        ctx.fillStyle = meta.hex;
+        ctx.fillRect(10, 140, 492, 8);
+        ctx.restore();
+
+        ctx.strokeStyle = meta.hex;
+        ctx.lineWidth = 16;
+        this.roundRect(ctx, 10, 10, 492, 292, 36);
+        ctx.stroke();
+
+        ctx.fillStyle = meta.bannerText;
+        ctx.font = '700 78px Lexend, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`CASE ${boxNum}`, 256, 78);
+
+        ctx.fillStyle = meta.cardText;
+        ctx.font = '700 60px Lexend, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${count} carte${count > 1 ? 's' : ''}`, 256, 224);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        if (this.renderer && this.renderer.capabilities) {
+          tex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+        }
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      updateStacks(counts) {
+        [1, 2, 3, 4].forEach((num) => {
+          const count = counts[num] || 0;
+          const meta = BOX_META[num];
+          if (this.badgeMeshes[num]) {
+            const oldMap = this.badgeMeshes[num].material.map;
+            this.badgeMeshes[num].material.map = this.createBadgeTexture(num, count);
+            this.badgeMeshes[num].material.needsUpdate = true;
+            if (oldMap) oldMap.dispose();
+          }
+
+          const group = this.stackGroups[num];
+          if (!group) return;
+
+          const disposedGeos = new Set();
+          const disposedMats = new Set();
+          while (group.children.length > 0) {
+            const child = group.children.pop();
+            if (child.geometry && !disposedGeos.has(child.geometry)) {
+              disposedGeos.add(child.geometry);
+              child.geometry.dispose();
+            }
+            if (Array.isArray(child.material)) {
+              child.material.forEach((m) => {
+                if (m && !disposedMats.has(m)) {
+                  disposedMats.add(m);
+                  m.dispose();
+                }
+              });
+            } else if (child.material && !disposedMats.has(child.material)) {
+              disposedMats.add(child.material);
+              child.material.dispose();
+            }
+          }
+
+          const visibleCards = Math.min(count, 12);
+          if (visibleCards === 0) return;
+
+          const cardGeo = new THREE.BoxGeometry(1.26, 1.22, 0.056);
+          const faceMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(meta.cardBg), roughness: 0.62 });
+          const edgeMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(meta.cardEdge), roughness: 0.58 });
+          const topMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(meta.hex), roughness: 0.52 });
+          const mats = [edgeMat, edgeMat, topMat, edgeMat, faceMat, faceMat];
+
+          for (let i = 0; i < visibleCards; i++) {
+            const mesh = new THREE.Mesh(cardGeo, mats);
+            const zOffset = 0.42 - (visibleCards - 1 - i) * 0.105;
+            mesh.position.set(0, 0.64, zOffset);
+            mesh.rotation.x = -0.06;
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            group.add(mesh);
+          }
+        });
+      }
+
+      buildActiveCardMesh() {
+        const geo = new THREE.BoxGeometry(2.04, 1.32, 0.06);
+        const initialMeta = BOX_META[1];
+        this.activeCardSideMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(initialMeta.cardEdge), roughness: 0.58 });
+        this.activeCardBackMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(initialMeta.cardBg), roughness: 0.64 });
+        this.activeCardMat = new THREE.MeshStandardMaterial({
+          map: this.createActiveCardTexture('', '', 'neutral', 1),
+          roughness: 0.48,
+        });
+
+        this.activeCard = new THREE.Mesh(geo, [
+          this.activeCardSideMat,
+          this.activeCardSideMat,
+          this.activeCardSideMat,
+          this.activeCardSideMat,
+          this.activeCardMat,
+          this.activeCardBackMat,
+        ]);
+        this.activeCard.visible = false;
+        this.activeCard.castShadow = false;
+        this.boxGroup.add(this.activeCard);
+      }
+
+      createActiveCardTexture(mainText, subtitle, state = 'neutral', boxNum = 1) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 340;
+        const ctx = canvas.getContext('2d');
+        const clamped = Math.min(Math.max(boxNum || 1, 1), 4);
+        const meta = BOX_META[clamped];
+
+        const styleByState = {
+          neutral: {
+            bg: meta.cardBg,
+            border: meta.hex,
+            pillBg: meta.bannerBg,
+            pillText: meta.bannerText,
+            main: meta.cardText,
+          },
+          correct: {
+            bg: meta.cardBg,
+            border: '#3F7E55',
+            pillBg: '#3F7E55',
+            pillText: '#FFFFFF',
+            main: '#1F4D30',
+          },
+          wrong: {
+            bg: meta.cardBg,
+            border: '#C86D51',
+            pillBg: '#C86D51',
+            pillText: '#FFFFFF',
+            main: '#8F3920',
+          },
+        };
+        const palette = styleByState[state] || styleByState.neutral;
+
+        ctx.fillStyle = palette.bg;
+        ctx.fillRect(0, 0, 512, 340);
+
+        ctx.strokeStyle = palette.border;
+        ctx.lineWidth = 18;
+        this.roundRect(ctx, 14, 14, 484, 312, 28);
+        ctx.stroke();
+
+        if (subtitle) {
+          ctx.font = '700 24px Lexend, sans-serif';
+          const pillW = Math.min(430, Math.max(290, ctx.measureText(subtitle).width + 52));
+          ctx.fillStyle = palette.pillBg;
+          this.roundRect(ctx, (512 - pillW) / 2, 36, pillW, 50, 25);
+          ctx.fill();
+          ctx.fillStyle = palette.pillText;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(subtitle, 256, 62);
+        }
+
+        ctx.fillStyle = palette.main;
+        ctx.font = '700 84px Lexend, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(mainText, 256, 198);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        if (this.renderer && this.renderer.capabilities) {
+          tex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+        }
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      updateActiveCardVisual(mainText, subtitle, state = 'neutral', boxNum = null) {
+        if (!this.activeCardMat) return;
+        const clamped = Math.min(Math.max(boxNum || this.activeCardBox || 1, 1), 4);
+        this.activeCardBox = clamped;
+        const meta = BOX_META[clamped];
+
+        if (this.activeCardSideMat) this.activeCardSideMat.color.set(meta.cardEdge);
+        if (this.activeCardBackMat) this.activeCardBackMat.color.set(meta.cardBg);
+
+        const oldMap = this.activeCardMat.map;
+        this.activeCardMat.map = this.createActiveCardTexture(mainText, subtitle, state, clamped);
+        this.activeCardMat.needsUpdate = true;
+        if (oldMap) oldMap.dispose();
+      }
+
+      extractCardFromBox(fromBox, mainText, subtitle) {
+        if (!this.activeCard) return;
+        const clamped = Math.min(Math.max(fromBox || 1, 1), 4);
+        this.activeCardBox = clamped;
+        this.updateActiveCardVisual(mainText, subtitle, 'neutral', clamped);
+        this.activeCard.visible = true;
+
+        this.animFromPos.set(this.compartmentX[clamped], 0.18, 0.25);
+        this.animToPos.set(0, 1.92, 0.96);
+        this.animFromRot.set(-0.06, 0, 0);
+        this.animToRot.set(-0.20, 0, 0);
+
+        this.activeCard.position.copy(this.animFromPos);
+        this.activeCard.rotation.copy(this.animFromRot);
+        this.activeCard.scale.set(0.58, 0.58, 0.58);
+
+        this.animState = 'extracting';
+        this.animStart = performance.now();
+        this.animDuration = 680;
+        this.animCallback = null;
+      }
+
+      returnCardToBox(toBox, onComplete) {
+        if (!this.activeCard) {
+          if (typeof onComplete === 'function') onComplete();
+          return;
+        }
+        const targetBox = Math.min(Math.max(toBox || 1, 1), 4);
+        const isMastered = toBox >= 5;
+
+        this.animFromPos.copy(this.activeCard.position);
+        this.animToPos.set(
+          this.compartmentX[targetBox],
+          isMastered ? 0.55 : 0.15,
+          isMastered ? -0.35 : 0.2
+        );
+        this.animFromRot.copy(this.activeCard.rotation);
+        this.animToRot.set(-0.06, 0, 0);
+
+        this.animState = 'returning';
+        this.animStart = performance.now();
+        this.animDuration = 720;
+        this.animCallback = () => {
+          if (this.activeCard) this.activeCard.visible = false;
+          if (typeof onComplete === 'function') onComplete();
+        };
+      }
+
+      roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      bindPointerEvents() {
+        if (!this.renderer) return;
+        const el = this.renderer.domElement;
+        const onDown = (clientX, clientY) => {
+          this.isDragging = true;
+          this.lastPointer = { x: clientX, y: clientY };
+        };
+        const onMove = (clientX, clientY) => {
+          if (!this.isDragging) return;
+          const dx = clientX - this.lastPointer.x;
+          const dy = clientY - this.lastPointer.y;
+          this.lastPointer = { x: clientX, y: clientY };
+          this.targetRotY = Math.max(-0.55, Math.min(0.55, this.targetRotY + dx * 0.006));
+          this.targetRotX = Math.max(-0.18, Math.min(0.35, this.targetRotX + dy * 0.005));
+        };
+        const onUp = () => { this.isDragging = false; };
+
+        const handleMouseDown = (e) => onDown(e.clientX, e.clientY);
+        const handleMouseMove = (e) => onMove(e.clientX, e.clientY);
+        const handleTouchStart = (e) => {
+          if (e.touches.length === 1) onDown(e.touches[0].clientX, e.touches[0].clientY);
+        };
+        const handleTouchMove = (e) => {
+          if (e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY);
+        };
+
+        el.addEventListener('mousedown', handleMouseDown);
+        window.addEventListener('mousemove', handleMouseMove);
+        window.addEventListener('mouseup', onUp);
+        el.addEventListener('touchstart', handleTouchStart, { passive: true });
+        el.addEventListener('touchmove', handleTouchMove, { passive: true });
+        window.addEventListener('touchend', onUp);
+
+        this.pointerCleanup = [
+          () => el.removeEventListener('mousedown', handleMouseDown),
+          () => window.removeEventListener('mousemove', handleMouseMove),
+          () => window.removeEventListener('mouseup', onUp),
+          () => el.removeEventListener('touchstart', handleTouchStart),
+          () => el.removeEventListener('touchmove', handleTouchMove),
+          () => window.removeEventListener('touchend', onUp),
+        ];
+      }
+
+      handleResize() {
+        if (!this.container || !this.renderer || !this.camera) return;
+        const width = this.container.clientWidth || 400;
+        const height = this.container.clientHeight || 260;
+        this.updateCameraFraming(width, height);
+        this.renderer.setSize(width, height);
+      }
+
+      animate() {
+        this.rafId = requestAnimationFrame(() => this.animate());
+        const now = performance.now();
+        this.clockTime += 0.025;
+
+        this.currentRotY += (this.targetRotY - this.currentRotY) * 0.08;
+        this.currentRotX += (this.targetRotX - this.currentRotX) * 0.08;
+        this.boxGroup.rotation.y = this.currentRotY;
+        this.boxGroup.rotation.x = this.currentRotX;
+
+        if (this.animState === 'extracting') {
+          const t = Math.min(1, (now - this.animStart) / this.animDuration);
+          const ease = 1 - Math.pow(1 - t, 3);
+          this.activeCard.position.lerpVectors(this.animFromPos, this.animToPos, ease);
+          this.activeCard.position.y += Math.sin(t * Math.PI) * 0.65;
+          const s = 0.58 + 0.42 * ease;
+          this.activeCard.scale.set(s, s, s);
+          this.activeCard.rotation.x = this.animFromRot.x + (this.animToRot.x - this.animFromRot.x) * ease;
+          if (t >= 1) {
+            this.animState = 'showing';
+          }
+        } else if (this.animState === 'showing') {
+          this.activeCard.position.y = this.animToPos.y + Math.sin(this.clockTime) * 0.04;
+        } else if (this.animState === 'returning') {
+          const t = Math.min(1, (now - this.animStart) / this.animDuration);
+          const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+          this.activeCard.position.lerpVectors(this.animFromPos, this.animToPos, ease);
+          this.activeCard.position.y += Math.sin(t * Math.PI) * 0.8;
+          const s = 1 - 0.42 * ease;
+          this.activeCard.scale.set(s, s, s);
+          this.activeCard.rotation.x = this.animFromRot.x + (this.animToRot.x - this.animFromRot.x) * ease;
+          if (t >= 1) {
+            this.animState = 'idle';
+            const cb = this.animCallback;
+            this.animCallback = null;
+            if (cb) cb();
+          }
+        }
+
+        this.renderer.render(this.scene, this.camera);
+      }
+
+      destroy() {
+        if (this.rafId) cancelAnimationFrame(this.rafId);
+        if (this.resizeObserver) window.removeEventListener('resize', this.resizeObserver);
+        if (this.ro) this.ro.disconnect();
+        this.pointerCleanup.forEach((fn) => fn());
+        this.pointerCleanup = [];
+        if (this.renderer) {
+          this.renderer.dispose();
+        }
+      }
+    }
+
+    let activeBox3D = null;
+
+    function cleanupBox3D() {
+      if (activeBox3D) {
+        activeBox3D.destroy();
+        activeBox3D = null;
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 5. LOGIQUE DE SESSION ÉLÈVE (MODE DÉMO ET MODE SUPABASE EN DIRECT)
+    // --------------------------------------------------------------------------
+
+    /** Ouvre la séance d'un élève via son QR Token (appel RPC sécurisé si Supabase connecté) */
+    async function openStudentByToken(token) {
+      const cleanToken = (token || '').trim();
+      if (!cleanToken) return;
+
+      if (isCloudMode()) {
+        const sb = getSb();
+        AppState.isLoading = true;
+        renderApp();
+        try {
+          const { data, error } = await sb.rpc('get_student_session_by_qr', { p_qr_token: cleanToken });
+          if (error) throw error;
+          if (!data || !data.student) {
+            showToast('Aucun élève ne correspond à ce QR Code.', 'error');
+            AppState.isLoading = false;
+            renderApp();
+            return;
+          }
+
+          const st = data.student;
+          const settingsObj = mapSettingsRow(data.settings);
+          const cardsMap = mapCardsRowsToMap(data.cards);
+
+          // Met à jour ou ajoute l'élève dans AppState pour piloter la séance
+          const stuObj = {
+            id: st.id,
+            teacherId: st.teacher_id || 'cloud-teacher',
+            firstName: st.first_name,
+            qrToken: st.qr_token || cleanToken,
+            currentCycleDay: st.current_cycle_day || 1,
+            lastSessionDate: st.last_session_at || null,
+            customSettings: settingsObj,
+          };
+
+          const existingIdx = AppState.students.findIndex((s) => s.id === stuObj.id);
+          if (existingIdx >= 0) {
+            AppState.students[existingIdx] = { ...AppState.students[existingIdx], ...stuObj };
+          } else {
+            AppState.students.push(stuObj);
+          }
+
+          if (!AppState.teachers.some((t) => t.id === stuObj.teacherId)) {
+            AppState.teachers.push({
+              id: stuObj.teacherId,
+              name: 'Enseignant',
+              email: '',
+              schoolClass: 'Classe',
+              defaultSettings: settingsObj,
+            });
+          }
+
+          AppState.cardsByStudent[stuObj.id] = cardsMap;
+          AppState.isLoading = false;
+          startStudentSession(stuObj.id);
+        } catch (err) {
+          console.error('Erreur ouverture QR Code :', err);
+          showToast(`Impossible de charger ce QR Code : ${err.message}`, 'error');
+          AppState.isLoading = false;
+          renderApp();
+        }
+      } else {
+        const matched = getStudentByToken(cleanToken);
+        if (!matched) {
+          showToast('Aucun élève ne correspond à ce QR Code dans le mode démo.', 'error');
+          return;
+        }
+        startStudentSession(matched.id);
+      }
+    }
+
+    function startStudentSession(studentId) {
+      const student = getStudentById(studentId);
+      if (!student) {
+        showToast('Élève introuvable pour ce QR Code.', 'error');
+        return;
+      }
+      const teacher = AppState.teachers.find((t) => t.id === student.teacherId) || { defaultSettings: DEFAULT_SETTINGS };
+
+      if (!AppState.cardsByStudent[student.id]) {
+        AppState.cardsByStudent[student.id] = {};
+      }
+
+      const plan = LeitnerEngine.buildDailySession(student, teacher, AppState.cardsByStudent[student.id]);
+      AppState.currentStudentId = student.id;
+      AppState.session = {
+        studentId: student.id,
+        qrToken: student.qrToken,
+        day: plan.day,
+        planInfo: plan.plan,
+        queue: plan.queue,
+        currentIndex: 0,
+        inputValue: '',
+        phase: plan.queue.length > 0 ? 'answering' : 'finished',
+        lastFeedback: null,
+        sessionCorrect: 0,
+        sessionWrong: 0,
+        sessionMastered: 0,
+      };
+      AppState.view = 'student';
+      renderApp();
+    }
+
+    function getStudentBoxCounts(studentId) {
+      const map = AppState.cardsByStudent[studentId] || {};
+      const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+      Object.values(map).forEach((c) => {
+        if (counts[c.box] !== undefined) counts[c.box]++;
+      });
+      return counts;
+    }
+
+    function launchCurrentCardAnimation() {
+      const sess = AppState.session;
+      if (!sess || !activeBox3D) return;
+      const counts = getStudentBoxCounts(sess.studentId);
+      activeBox3D.updateStacks(counts);
+
+      const card = sess.queue[sess.currentIndex];
+      if (!card) return;
+      const badgeLabel = card.isNewCard ? 'Nouvelle carte • Case 1' : `Depuis la Case ${card.sourceBox}`;
+      activeBox3D.extractCardFromBox(card.sourceBox, `${card.factorA} × ${card.factorB}`, badgeLabel);
+    }
+
+    function handleKeypadDigit(digit) {
+      const sess = AppState.session;
+      if (!sess || sess.phase !== 'answering') return;
+      if (sess.inputValue.length >= 3) return;
+      sess.inputValue += String(digit);
+      updateStudentResponseUI();
+    }
+
+    function handleKeypadBackspace() {
+      const sess = AppState.session;
+      if (!sess || sess.phase !== 'answering') return;
+      sess.inputValue = sess.inputValue.slice(0, -1);
+      updateStudentResponseUI();
+    }
+
+    function handleKeypadSubmit() {
+      const sess = AppState.session;
+      if (!sess || sess.phase !== 'answering') return;
+      if (sess.inputValue.trim() === '') return;
+
+      const card = sess.queue[sess.currentIndex];
+      if (!card) return;
+
+      const expected = card.factorA * card.factorB;
+      const given = parseInt(sess.inputValue, 10);
+      const isCorrect = given === expected;
+      const nextBox = LeitnerEngine.computeNextBox(card.box, isCorrect);
+
+      // Mise à jour immédiate en mémoire pour une animation fluide sans latence
+      if (!AppState.cardsByStudent[sess.studentId]) {
+        AppState.cardsByStudent[sess.studentId] = {};
+      }
+      const cardsMap = AppState.cardsByStudent[sess.studentId];
+      const existing = cardsMap[card.key] || {
+        key: card.key,
+        factorA: card.factorA,
+        factorB: card.factorB,
+        box: 1,
+        attempts: 0,
+        errors: 0,
+      };
+      existing.attempts += 1;
+      if (!isCorrect) existing.errors += 1;
+      existing.box = nextBox;
+      existing.lastReviewedAt = new Date().toISOString();
+      cardsMap[card.key] = existing;
+
+      // Enregistrement réel dans Supabase (en arrière-plan, sécurisé par QR Token)
+      if (isCloudMode() && sess.qrToken) {
+        getSb()
+          .rpc('record_student_answer', {
+            p_qr_token: sess.qrToken,
+            p_factor_a: card.factorA,
+            p_factor_b: card.factorB,
+            p_is_correct: isCorrect,
+          })
+          .then(({ error }) => {
+            if (error) {
+              console.error('Erreur enregistrement carte :', error);
+              showToast('Attention : réponse non synchronisée (vérifiez la connexion).', 'error');
+            }
+          });
+      }
+
+      if (isCorrect) {
+        sess.sessionCorrect += 1;
+        if (nextBox === 5) sess.sessionMastered += 1;
+        sess.phase = 'animating';
+        const destLabel = nextBox === 5 ? 'Carte maîtrisée !' : `Direction Case ${nextBox}`;
+        sess.lastFeedback = { type: 'correct', text: `Bravo ! ${card.factorA} × ${card.factorB} = ${expected} → ${destLabel}` };
+        updateStudentResponseUI();
+
+        if (activeBox3D) {
+          activeBox3D.updateActiveCardVisual(`${card.factorA} × ${card.factorB} = ${expected}`, destLabel, 'correct', card.sourceBox);
+          setTimeout(() => {
+            if (!activeBox3D) return;
+            activeBox3D.returnCardToBox(nextBox, () => {
+              advanceToNextCard();
+            });
+          }, 620);
+        } else {
+          setTimeout(advanceToNextCard, 900);
+        }
+      } else {
+        sess.sessionWrong += 1;
+        sess.phase = 'feedback-wrong';
+        sess.lastFeedback = {
+          type: 'wrong',
+          expected,
+          given,
+          text: `${card.factorA} × ${card.factorB} = ${expected}`,
+          sub: 'Prends le temps de bien la retenir. Elle retourne dans la Case 1 pour la revoir bientôt.',
+        };
+        if (activeBox3D) {
+          activeBox3D.updateActiveCardVisual(`${card.factorA} × ${card.factorB} = ${expected}`, 'Retour en Case 1', 'wrong', card.sourceBox);
+        }
+        updateStudentResponseUI();
+      }
+    }
+
+    function continueAfterWrongAnswer() {
+      const sess = AppState.session;
+      if (!sess || sess.phase !== 'feedback-wrong') return;
+      sess.phase = 'animating';
+      updateStudentResponseUI();
+
+      if (activeBox3D) {
+        activeBox3D.returnCardToBox(1, () => {
+          advanceToNextCard();
+        });
+      } else {
+        advanceToNextCard();
+      }
+    }
+
+    async function advanceToNextCard() {
+      const sess = AppState.session;
+      if (!sess) return;
+      sess.currentIndex += 1;
+      sess.inputValue = '';
+      sess.lastFeedback = null;
+
+      if (sess.currentIndex >= sess.queue.length) {
+        const student = getStudentById(sess.studentId);
+        const nextDayLocal = student ? (student.currentCycleDay % 4) + 1 : 1;
+
+        if (isCloudMode() && sess.qrToken) {
+          try {
+            const { data: nextDayCloud, error } = await getSb().rpc('complete_student_session', {
+              p_qr_token: sess.qrToken,
+              p_cycle_day: sess.day,
+              p_cards_correct: sess.sessionCorrect,
+              p_cards_wrong: sess.sessionWrong,
+            });
+            if (error) throw error;
+            if (student) {
+              student.currentCycleDay = nextDayCloud || nextDayLocal;
+              student.lastSessionDate = new Date().toISOString();
+            }
+          } catch (err) {
+            console.error('Erreur clôture séance :', err);
+            if (student) {
+              student.currentCycleDay = nextDayLocal;
+              student.lastSessionDate = new Date().toISOString();
+            }
+          }
+        } else if (student) {
+          student.currentCycleDay = nextDayLocal;
+          student.lastSessionDate = new Date().toISOString();
+        }
+
+        sess.phase = 'finished';
+        if (activeBox3D) {
+          activeBox3D.updateStacks(getStudentBoxCounts(sess.studentId));
+        }
+        renderApp();
+      } else {
+        sess.phase = 'answering';
+        updateStudentResponseUI();
+        launchCurrentCardAnimation();
+      }
+    }
+
+    function updateStudentResponseUI() {
+      const panel = document.getElementById('student-interaction-panel');
+      const countersEl = document.getElementById('student-box-counters');
+      const progressEl = document.getElementById('student-progress-badge');
+      if (!panel || !AppState.session) return;
+
+      const sess = AppState.session;
+      const card = sess.queue[sess.currentIndex];
+      const counts = getStudentBoxCounts(sess.studentId);
+
+      if (progressEl) {
+        progressEl.textContent = `Carte ${Math.min(sess.currentIndex + 1, sess.queue.length)} sur ${sess.queue.length}`;
+      }
+
+      if (countersEl) {
+        countersEl.innerHTML = renderBoxCountersHtml(counts);
+      }
+
+      if (!card) return;
+
+      const isWrong = sess.phase === 'feedback-wrong';
+      const isCorrectAnim = sess.phase === 'animating' && sess.lastFeedback && sess.lastFeedback.type === 'correct';
+      const sourceMeta = BOX_META[card.sourceBox] || BOX_META[1];
+
+      panel.innerHTML = `
+        <div class="flex flex-col h-full justify-center gap-6">
+          <div class="text-center">
+            <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border ${sourceMeta.bg} ${sourceMeta.text} ${sourceMeta.border}">
+              <span class="w-2.5 h-2.5 rounded-full" style="background:${sourceMeta.hex}"></span>
+              ${card.isNewCard ? 'Nouvelle carte du jour • Case 1' : `Provenance : Case ${card.sourceBox}`}
+            </span>
+
+            <div class="mt-4 flex items-center justify-center gap-2.5 sm:gap-3.5">
+              <span class="text-3xl sm:text-4xl xl:text-5xl font-bold text-ink tracking-tight">${card.factorA} × ${card.factorB}</span>
+              <span class="text-2xl sm:text-3xl xl:text-4xl font-semibold text-muted">=</span>
+              <div class="min-w-[82px] sm:min-w-[96px] xl:min-w-[108px] h-[60px] sm:h-16 px-3 rounded-2xl border-2 flex items-center justify-center text-3xl sm:text-4xl xl:text-5xl font-bold transition-colors ${
+                isWrong
+                  ? 'bg-terracottaLight border-terracotta text-terracotta'
+                  : isCorrectAnim
+                    ? 'bg-sageLight border-sage text-sage'
+                    : `${sourceMeta.bg} ${sourceMeta.border} text-ink`
+              }">
+                ${isWrong ? escapeHtml(sess.lastFeedback.expected) : (sess.inputValue ? escapeHtml(sess.inputValue) : '<span class="text-ink/35">?</span>')}
+              </div>
+            </div>
+          </div>
+
+          ${isWrong ? `
+            <div class="bg-terracottaLight/70 border border-terracotta/30 rounded-2xl p-5 text-center animate-soft">
+              <p class="text-base font-semibold text-terracotta mb-1">La bonne réponse est ${sess.lastFeedback.expected}</p>
+              <p class="text-sm text-ink/80 mb-5">${escapeHtml(sess.lastFeedback.sub)}</p>
+              <button onclick="continueAfterWrongAnswer()" class="w-full py-4 rounded-2xl bg-terracotta text-white font-semibold text-lg shadow-md hover:opacity-95 active:scale-[0.99] transition">
+                J'ai bien retenu — Continuer
+              </button>
+            </div>
+          ` : isCorrectAnim ? `
+            <div class="bg-sageLight border border-sage/40 rounded-2xl p-5 text-center animate-soft">
+              <p class="text-lg font-bold text-sage">${escapeHtml(sess.lastFeedback.text)}</p>
+              <p class="text-xs text-sage/80 mt-1">La carte se range dans sa nouvelle case…</p>
+            </div>
+          ` : `
+            <div class="grid grid-cols-3 gap-2.5 sm:gap-3 max-w-sm mx-auto w-full">
+              ${[1,2,3,4,5,6,7,8,9].map(d => `
+                <button type="button" onclick="handleKeypadDigit(${d})" class="keypad-btn h-14 sm:h-16 rounded-2xl text-2xl sm:text-3xl font-bold text-ink flex items-center justify-center">
+                  ${d}
+                </button>
+              `).join('')}
+              <button type="button" onclick="handleKeypadBackspace()" aria-label="Effacer" class="keypad-btn keypad-clear h-14 sm:h-16 rounded-2xl text-lg sm:text-xl font-bold flex items-center justify-center">
+                ⌫
+              </button>
+              <button type="button" onclick="handleKeypadDigit(0)" class="keypad-btn h-14 sm:h-16 rounded-2xl text-2xl sm:text-3xl font-bold text-ink flex items-center justify-center">
+                0
+              </button>
+              <button type="button" onclick="handleKeypadSubmit()" ${sess.inputValue === '' ? 'disabled' : ''} class="keypad-btn keypad-validate h-14 sm:h-16 rounded-2xl text-lg sm:text-xl font-bold flex items-center justify-center ${sess.inputValue === '' ? 'opacity-50 cursor-not-allowed' : ''}">
+                Valider
+              </button>
+            </div>
+            <p class="text-center text-xs text-muted hidden sm:block">Tu peux aussi utiliser le clavier de ton ordinateur.</p>
+          `}
+        </div>
+      `;
+    }
+
+    function renderBoxCountersHtml(counts) {
+      return `
+        <div class="grid grid-cols-5 gap-1.5 sm:gap-2">
+          ${[1, 2, 3, 4, 5].map((n) => `
+            <div class="rounded-xl px-2 py-2 text-center border-2 ${BOX_META[n].bg} ${BOX_META[n].border}">
+              <div class="text-[11px] font-bold ${BOX_META[n].text} truncate">${n === 5 ? 'Maîtrisées' : 'Case ' + n}</div>
+              <div class="text-base sm:text-lg font-bold text-ink">${counts[n] || 0}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (AppState.view !== 'student' || !AppState.session) return;
+      if (e.key >= '0' && e.key <= '9') {
+        handleKeypadDigit(e.key);
+      } else if (e.key === 'Backspace') {
+        handleKeypadBackspace();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (AppState.session.phase === 'answering') {
+          handleKeypadSubmit();
+        } else if (AppState.session.phase === 'feedback-wrong') {
+          continueAfterWrongAnswer();
+        }
+      }
+    });
+
+    // --------------------------------------------------------------------------
+    // 6. ACTIONS ESPACE ENSEIGNANT (DÉMO + VRAIES ÉCRITURES SUPABASE)
+    // --------------------------------------------------------------------------
+
+    function loginTeacherById(teacherId) {
+      AppState.currentTeacherId = teacherId;
+      AppState.teacherTab = 'students';
+      AppState.selectedResultStudentId = null;
+      AppState.differentiationStudentId = null;
+      AppState.view = 'teacher';
+      renderApp();
+    }
+
+    async function logoutTeacher() {
+      if (isCloudMode()) {
+        try {
+          await getSb().auth.signOut();
+        } catch (e) { /* ignore */ }
+        AppState.teachers = [];
+        AppState.students = [];
+        AppState.cardsByStudent = {};
+      }
+      AppState.currentTeacherId = null;
+      AppState.view = 'home';
+      renderApp();
+    }
+
+    async function handleTeacherLoginSubmit(e) {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value.trim().toLowerCase();
+      const password = document.getElementById('auth-password').value;
+
+      if (isCloudMode()) {
+        const sb = getSb();
+        AppState.isLoading = true;
+        renderApp();
+        try {
+          const { data, error } = await sb.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          const ok = await loadTeacherCloudData(data.user);
+          if (ok) {
+            AppState.teacherTab = 'students';
+            AppState.view = 'teacher';
+            showToast('Connecté à votre classe Supabase (UE).', 'success');
+          }
+        } catch (err) {
+          showToast(`Connexion refusée : ${err.message}`, 'error');
+        } finally {
+          AppState.isLoading = false;
+          renderApp();
+        }
+        return;
+      }
+
+      const teacher = AppState.teachers.find((t) => t.email.toLowerCase() === email && t.password === password);
+      if (!teacher) {
+        showToast('Identifiants incorrects. Essayez un compte de démonstration ou créez un compte.', 'error');
+        return;
+      }
+      loginTeacherById(teacher.id);
+      showToast(`Bienvenue ${teacher.name}`, 'success');
+    }
+
+    async function handleTeacherRegisterSubmit(e) {
+      e.preventDefault();
+      const name = document.getElementById('reg-name').value.trim();
+      const schoolClass = document.getElementById('reg-class').value.trim();
+      const email = document.getElementById('reg-email').value.trim().toLowerCase();
+      const password = document.getElementById('reg-password').value;
+
+      if (!name || !schoolClass || !email || password.length < 6) {
+        showToast('Veuillez remplir tous les champs (mot de passe de 6 caractères minimum).', 'error');
+        return;
+      }
+
+      if (isCloudMode()) {
+        const sb = getSb();
+        AppState.isLoading = true;
+        renderApp();
+        try {
+          const { data, error } = await sb.auth.signUp({
+            email,
+            password,
+            options: {
+              data: { display_name: name, school_class: schoolClass },
+            },
+          });
+          if (error) throw error;
+          if (data.session && data.user) {
+            const ok = await loadTeacherCloudData(data.user);
+            if (ok) {
+              AppState.teacherTab = 'students';
+              AppState.view = 'teacher';
+              showToast('Votre compte enseignant Supabase (UE) est prêt !', 'success');
+            }
+          } else {
+            showToast('Compte créé ! Vérifiez votre boîte mail pour confirmer votre adresse, puis connectez-vous.', 'info');
+          }
+        } catch (err) {
+          showToast(`Inscription impossible : ${err.message}`, 'error');
+        } finally {
+          AppState.isLoading = false;
+          renderApp();
+        }
+        return;
+      }
+
+      if (AppState.teachers.some((t) => t.email.toLowerCase() === email)) {
+        showToast('Un compte existe déjà avec cet e-mail.', 'error');
+        return;
+      }
+
+      const newTeacher = {
+        id: 'teacher-' + generateUUID().slice(0, 8),
+        name,
+        email,
+        password,
+        schoolClass,
+        defaultSettings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+        createdAt: new Date().toISOString(),
+      };
+      AppState.teachers.push(newTeacher);
+      loginTeacherById(newTeacher.id);
+      showToast('Votre espace enseignant a été créé.', 'success');
+    }
+
+    async function addSingleStudent(e) {
+      e.preventDefault();
+      const teacher = getCurrentTeacher();
+      if (!teacher) return;
+      const input = document.getElementById('new-student-name');
+      const firstName = input.value.trim();
+      if (!firstName) return;
+
+      const currentCount = getTeacherStudents(teacher.id).length;
+      if (currentCount >= 35) {
+        showToast('Limite indicative atteinte (35 élèves par classe).', 'error');
+        return;
+      }
+
+      if (isCloudMode()) {
+        try {
+          const { data, error } = await getSb()
+            .from('students')
+            .insert({ teacher_id: teacher.id, first_name: firstName.slice(0, 30) })
+            .select()
+            .single();
+          if (error) throw error;
+          AppState.students.push({
+            id: data.id,
+            teacherId: data.teacher_id,
+            firstName: data.first_name,
+            qrToken: data.qr_token,
+            currentCycleDay: data.current_cycle_day || 1,
+            lastSessionDate: data.last_session_at,
+            customSettings: null,
+          });
+          AppState.cardsByStudent[data.id] = {};
+          input.value = '';
+          showToast(`${firstName} enregistré(e) dans Supabase avec son QR Code.`, 'success');
+          renderApp();
+        } catch (err) {
+          showToast(`Erreur ajout élève : ${err.message}`, 'error');
+        }
+        return;
+      }
+
+      const stu = {
+        id: 'stu-' + generateUUID().slice(0, 8),
+        teacherId: teacher.id,
+        firstName,
+        qrToken: generateUUID(),
+        currentCycleDay: 1,
+        lastSessionDate: null,
+        customSettings: null,
+      };
+      AppState.students.push(stu);
+      AppState.cardsByStudent[stu.id] = {};
+      input.value = '';
+      showToast(`${firstName} a été ajouté(e) avec son QR Code unique.`, 'success');
+      renderApp();
+    }
+
+    function openBulkAddModal() {
+      openModal({
+        title: 'Ajouter plusieurs élèves d’un coup',
+        bodyHtml: `
+          <p class="mb-2">Collez un <strong>prénom ou pseudonyme par ligne</strong> (conformité RGPD : n’indiquez pas le nom de famille complet).</p>
+          <textarea id="bulk-students-textarea" rows="7" placeholder="Noé&#10;Inès&#10;Lina&#10;Raphaël&#10;Manon" class="w-full p-3 rounded-xl border border-wood bg-cream text-ink text-sm focus:outline-none focus:border-slateBlue"></textarea>
+        `,
+        confirmText: 'Inscrire la liste',
+        onConfirm: async () => {
+          const teacher = getCurrentTeacher();
+          const area = document.getElementById('bulk-students-textarea');
+          if (!teacher || !area) return;
+          const names = area.value
+            .split(/\r?\n/)
+            .map((l) => l.trim().slice(0, 30))
+            .filter(Boolean);
+          if (names.length === 0) return;
+
+          const remaining = Math.max(0, 35 - getTeacherStudents(teacher.id).length);
+          const toInsert = names.slice(0, remaining);
+          if (toInsert.length === 0) {
+            showToast('Limite indicative de 35 élèves atteinte.', 'error');
+            return;
+          }
+
+          if (isCloudMode()) {
+            try {
+              const rows = toInsert.map((fn) => ({ teacher_id: teacher.id, first_name: fn }));
+              const { data, error } = await getSb().from('students').insert(rows).select();
+              if (error) throw error;
+              (data || []).forEach((s) => {
+                AppState.students.push({
+                  id: s.id,
+                  teacherId: s.teacher_id,
+                  firstName: s.first_name,
+                  qrToken: s.qr_token,
+                  currentCycleDay: s.current_cycle_day || 1,
+                  lastSessionDate: s.last_session_at,
+                  customSettings: null,
+                });
+                AppState.cardsByStudent[s.id] = {};
+              });
+              showToast(`${data.length} élève${data.length > 1 ? 's' : ''} enregistré${data.length > 1 ? 's' : ''} dans Supabase.`, 'success');
+              renderApp();
+            } catch (err) {
+              showToast(`Erreur inscription multiple : ${err.message}`, 'error');
+            }
+            return;
+          }
+
+          toInsert.forEach((firstName) => {
+            const stu = {
+              id: 'stu-' + generateUUID().slice(0, 8),
+              teacherId: teacher.id,
+              firstName,
+              qrToken: generateUUID(),
+              currentCycleDay: 1,
+              lastSessionDate: null,
+              customSettings: null,
+            };
+            AppState.students.push(stu);
+            AppState.cardsByStudent[stu.id] = {};
+          });
+          showToast(`${toInsert.length} élève${toInsert.length > 1 ? 's' : ''} inscrit${toInsert.length > 1 ? 's' : ''} avec QR Code.`, 'success');
+          renderApp();
+        },
+      });
+    }
+
+    function regenerateStudentQR(studentId) {
+      const stu = getStudentById(studentId);
+      if (!stu) return;
+      openModal({
+        title: `Régénérer le QR Code de ${stu.firstName} ?`,
+        bodyHtml: `L’ancien QR Code de <strong>${escapeHtml(stu.firstName)}</strong> ne fonctionnera plus. Ses résultats et sa progression dans les 4 cases seront intégralement conservés.`,
+        confirmText: 'Régénérer',
+        onConfirm: async () => {
+          const newToken = generateUUID();
+          if (isCloudMode()) {
+            try {
+              const { error } = await getSb().from('students').update({ qr_token: newToken }).eq('id', stu.id);
+              if (error) throw error;
+            } catch (err) {
+              showToast(`Erreur régénération QR : ${err.message}`, 'error');
+              return;
+            }
+          }
+          stu.qrToken = newToken;
+          showToast(`Nouveau QR Code généré pour ${stu.firstName}.`, 'success');
+          renderApp();
+        },
+      });
+    }
+
+    function deleteStudent(studentId) {
+      const stu = getStudentById(studentId);
+      if (!stu) return;
+      openModal({
+        title: `Supprimer ${stu.firstName} ?`,
+        bodyHtml: `Toutes les cartes et statistiques de <strong>${escapeHtml(stu.firstName)}</strong> seront définitivement effacées (droit à l'effacement RGPD).`,
+        confirmText: 'Supprimer définitivement',
+        danger: true,
+        onConfirm: async () => {
+          if (isCloudMode()) {
+            try {
+              const { error } = await getSb().from('students').delete().eq('id', stu.id);
+              if (error) throw error;
+            } catch (err) {
+              showToast(`Erreur suppression : ${err.message}`, 'error');
+              return;
+            }
+          }
+          AppState.students = AppState.students.filter((s) => s.id !== studentId);
+          delete AppState.cardsByStudent[studentId];
+          if (AppState.selectedResultStudentId === studentId) AppState.selectedResultStudentId = null;
+          showToast(`${stu.firstName} a été supprimé(e).`, 'info');
+          renderApp();
+        },
+      });
+    }
+
+    function resetWholeClass() {
+      const teacher = getCurrentTeacher();
+      if (!teacher) return;
+      openModal({
+        title: 'Réinitialiser la classe (fin d’année scolaire) ?',
+        bodyHtml: `Cette action supprime <strong>tous les élèves, QR Codes et résultats</strong> de la classe <em>${escapeHtml(teacher.schoolClass)}</em>. Votre compte enseignant et vos réglages de tables restent conservés.`,
+        confirmText: 'Tout effacer pour la nouvelle année',
+        danger: true,
+        onConfirm: async () => {
+          if (isCloudMode()) {
+            try {
+              const { error } = await getSb().from('students').delete().eq('teacher_id', teacher.id);
+              if (error) throw error;
+            } catch (err) {
+              showToast(`Erreur réinitialisation : ${err.message}`, 'error');
+              return;
+            }
+          }
+          const toDelete = getTeacherStudents(teacher.id).map((s) => s.id);
+          toDelete.forEach((id) => delete AppState.cardsByStudent[id]);
+          AppState.students = AppState.students.filter((s) => s.teacherId !== teacher.id);
+          AppState.selectedResultStudentId = null;
+          showToast('La classe a été entièrement réinitialisée.', 'success');
+          renderApp();
+        },
+      });
+    }
+
+    function deleteTeacherAccount() {
+      const teacher = getCurrentTeacher();
+      if (!teacher) return;
+      openModal({
+        title: 'Supprimer votre compte enseignant ?',
+        bodyHtml: `Votre compte (<strong>${escapeHtml(teacher.email)}</strong>) ainsi que tous vos élèves et leurs résultats seront définitivement supprimés.`,
+        confirmText: 'Supprimer mon compte',
+        danger: true,
+        onConfirm: async () => {
+          if (isCloudMode()) {
+            try {
+              const { error } = await getSb().rpc('delete_my_teacher_account');
+              if (error) throw error;
+              await getSb().auth.signOut();
+            } catch (err) {
+              showToast(`Erreur suppression compte : ${err.message}`, 'error');
+              return;
+            }
+          }
+          const toDelete = getTeacherStudents(teacher.id).map((s) => s.id);
+          toDelete.forEach((id) => delete AppState.cardsByStudent[id]);
+          AppState.students = AppState.students.filter((s) => s.teacherId !== teacher.id);
+          AppState.teachers = AppState.teachers.filter((t) => t.id !== teacher.id);
+          AppState.currentTeacherId = null;
+          AppState.view = 'home';
+          showToast('Compte enseignant et données supprimés.', 'info');
+          renderApp();
+        },
+      });
+    }
+
+    function getTargetSettingsObject() {
+      const teacher = getCurrentTeacher();
+      if (!teacher) return null;
+      if (AppState.differentiationStudentId) {
+        const stu = getStudentById(AppState.differentiationStudentId);
+        if (stu) {
+          if (!stu.customSettings) {
+            stu.customSettings = JSON.parse(JSON.stringify(teacher.defaultSettings));
+          }
+          return stu.customSettings;
+        }
+      }
+      return teacher.defaultSettings;
+    }
+
+    function saveActiveSettingsInBackground() {
+      const teacher = getCurrentTeacher();
+      const target = getTargetSettingsObject();
+      if (!teacher || !target) return;
+      persistSettingsToCloud(teacher.id, AppState.differentiationStudentId || null, target);
+    }
+
+    function toggleTableSetting(tableNum) {
+      const target = getTargetSettingsObject();
+      if (!target) return;
+      if (target.tables.includes(tableNum)) {
+        if (target.tables.length <= 1) {
+          showToast('Gardez au moins une table sélectionnée.', 'error');
+          return;
+        }
+        target.tables = target.tables.filter((t) => t !== tableNum);
+      } else {
+        target.tables.push(tableNum);
+      }
+      saveActiveSettingsInBackground();
+      renderApp();
+    }
+
+    function moveTableOrder(tableNum, direction) {
+      const target = getTargetSettingsObject();
+      if (!target) return;
+      const idx = target.order.indexOf(tableNum);
+      const nextIdx = idx + direction;
+      if (idx < 0 || nextIdx < 0 || nextIdx >= target.order.length) return;
+      const tmp = target.order[nextIdx];
+      target.order[nextIdx] = target.order[idx];
+      target.order[idx] = tmp;
+      saveActiveSettingsInBackground();
+      renderApp();
+    }
+
+    function previewDailyQuota(val) {
+      const parsed = Math.max(1, Math.min(10, parseInt(val, 10) || 4));
+      const badge = document.getElementById('daily-quota-badge');
+      if (badge) {
+        badge.textContent = `${parsed} carte${parsed > 1 ? 's' : ''} / jour`;
+      }
+      const target = getTargetSettingsObject();
+      if (target) target.dailyNewCards = parsed;
+    }
+
+    function setDailyQuota(val) {
+      previewDailyQuota(val);
+      saveActiveSettingsInBackground();
+      renderApp();
+    }
+
+    async function resetStudentDifferentiation(studentId) {
+      const stu = getStudentById(studentId);
+      const teacher = getCurrentTeacher();
+      if (!stu || !teacher) return;
+      if (isCloudMode()) {
+        try {
+          const { error } = await getSb()
+            .from('settings')
+            .delete()
+            .eq('teacher_id', teacher.id)
+            .eq('student_id', stu.id);
+          if (error) throw error;
+        } catch (err) {
+          showToast(`Erreur réinitialisation : ${err.message}`, 'error');
+          return;
+        }
+      }
+      stu.customSettings = null;
+      AppState.differentiationStudentId = null;
+      showToast(`${stu.firstName} suit désormais les réglages communs de la classe.`, 'info');
+      renderApp();
+    }
+
+    let draggedTableNum = null;
+    function onTableDragStart(tableNum) {
+      draggedTableNum = tableNum;
+    }
+    function onTableDrop(targetTableNum) {
+      if (draggedTableNum === null || draggedTableNum === targetTableNum) return;
+      const target = getTargetSettingsObject();
+      if (!target) return;
+      const fromIdx = target.order.indexOf(draggedTableNum);
+      const toIdx = target.order.indexOf(targetTableNum);
+      if (fromIdx === -1 || toIdx === -1) return;
+      target.order.splice(fromIdx, 1);
+      target.order.splice(toIdx, 0, draggedTableNum);
+      draggedTableNum = null;
+      saveActiveSettingsInBackground();
+      renderApp();
+    }
+
+    function openSingleQRModal(studentId) {
+      const stu = getStudentById(studentId);
+      if (!stu) return;
+      const url = getStudentAccessUrl(stu.qrToken);
+      openModal({
+        title: `QR Code de ${stu.firstName}`,
+        hideCancel: true,
+        confirmText: 'Fermer',
+        bodyHtml: `
+          <div class="flex flex-col items-center text-center">
+            <div id="modal-qr-slot" class="p-4 bg-white rounded-2xl border border-wood mb-3"></div>
+            <p class="text-xs text-muted mb-3">L’élève scanne ce code avec une tablette ou clique sur son lien direct sur ordinateur.</p>
+            <code class="text-[11px] bg-linen px-3 py-1.5 rounded-lg text-ink break-all w-full">${escapeHtml(url)}</code>
+          </div>
+        `,
+      });
+      setTimeout(() => {
+        renderQRCodeInto(document.getElementById('modal-qr-slot'), url, 176);
+      }, 30);
+    }
+
+    function openQuickSupabaseConnectModal() {
+      openModal({
+        title: 'Connecter votre base Supabase (UE)',
+        confirmText: 'Activer la connexion',
+        bodyHtml: `
+          <div class="space-y-3 text-left">
+            <p class="text-xs text-muted">Collez votre <strong>Publishable key</strong> (ou clé <em>anon</em>) trouvée dans Supabase → <em>Settings → API Keys</em>. Les vraies lectures et écritures seront activées immédiatement.</p>
+            <div>
+              <label class="block text-xs font-semibold text-ink mb-1">Project URL</label>
+              <input id="modal-sb-url" type="url" value="${escapeHtml(AppState.supabaseConfig.url || SUPABASE_CONFIG.url)}" class="w-full px-3 py-2 rounded-xl border border-wood bg-cream text-xs text-ink" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink mb-1">Publishable / anon key</label>
+              <input id="modal-sb-key" type="password" value="${escapeHtml(AppState.supabaseConfig.anonKey)}" placeholder="sb_publishable_... ou eyJhbGci..." class="w-full px-3 py-2 rounded-xl border border-wood bg-cream text-xs text-ink" />
+            </div>
+          </div>
+        `,
+        onConfirm: () => {
+          const url = (document.getElementById('modal-sb-url')?.value || '').trim();
+          const key = (document.getElementById('modal-sb-key')?.value || '').trim();
+          if (!url || !key) {
+            showToast('Veuillez renseigner l’URL et la clé publique Supabase.', 'error');
+            return false;
+          }
+          if (initSupabaseClient(url, key, true)) {
+            AppState.teachers = [];
+            AppState.students = [];
+            AppState.cardsByStudent = {};
+            AppState.currentTeacherId = null;
+            AppState.view = 'teacher-auth';
+            showToast('Supabase (UE) connecté ! Créez votre compte ou connectez-vous.', 'success');
+            renderApp();
+          }
+        },
+      });
+    }
+
+    function connectSupabaseFromSettingsForm(e) {
+      e.preventDefault();
+      const url = (document.getElementById('sb-url')?.value || '').trim();
+      const key = (document.getElementById('sb-key')?.value || '').trim();
+      if (!url || !key) {
+        showToast('Veuillez renseigner l’URL et la clé publique (Publishable / anon key).', 'error');
+        return;
+      }
+      if (initSupabaseClient(url, key, true)) {
+        AppState.teachers = [];
+        AppState.students = [];
+        AppState.cardsByStudent = {};
+        AppState.currentTeacherId = null;
+        AppState.view = 'teacher-auth';
+        showToast('Connexion Supabase (UE) activée ! Connectez-vous ou créez votre compte professeur.', 'success');
+        renderApp();
+      }
+    }
+
+    async function refreshTeacherResults() {
+      if (!isCloudMode()) return;
+      const { data } = await getSb().auth.getUser();
+      if (data && data.user) {
+        await loadTeacherCloudData(data.user);
+        showToast('Données synchronisées depuis Supabase.', 'success');
+        renderApp();
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 7. VUES & RENDU DE L'INTERFACE (STYLE MONTESSORI SOBRE & CHALEUREUX)
+    // --------------------------------------------------------------------------
+
+    function renderHomeView() {
+      const cloud = isCloudMode();
+      const demoStudents = cloud ? [] : getTeacherStudents(demoTeacher1Id).slice(0, 4);
+      const currentTeacher = getCurrentTeacher();
+
+      return `
+        <header class="w-full px-4 sm:px-8 py-5 flex flex-wrap items-center justify-between gap-3 max-w-6xl mx-auto">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-terracotta text-white flex items-center justify-center font-bold text-lg shadow-sm">
+              ×
+            </div>
+            <div>
+              <h1 class="text-lg font-bold text-ink leading-tight">Atelier Leitner</h1>
+              <p class="text-xs text-muted">Tables de multiplication • Cycle 4 jours</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            ${cloud ? `
+              <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-sageLight text-sage text-xs font-semibold">
+                ● Connecté Supabase (UE)
+              </span>
+              <button onclick="disconnectSupabaseToDemo()" class="px-3 py-1.5 rounded-full border border-wood text-xs font-medium text-muted hover:bg-linen transition">
+                Mode démo
+              </button>
+            ` : `
+              <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-ochreLight text-ochre text-xs font-semibold">
+                ● Mode démo local
+              </span>
+              <button onclick="openQuickSupabaseConnectModal()" class="px-3.5 py-1.5 rounded-full bg-slateBlue text-white text-xs font-semibold hover:opacity-95 transition">
+                Connecter Supabase (UE)
+              </button>
+            `}
+          </div>
+        </header>
+
+        <main class="flex-1 flex flex-col justify-center px-4 sm:px-8 py-6 max-w-5xl mx-auto w-full">
+          <div class="text-center max-w-2xl mx-auto mb-10 animate-soft">
+            <h2 class="text-3xl sm:text-4xl font-bold text-ink leading-snug mb-3">
+              Mémoriser les tables calmement,<br class="hidden sm:inline" /> une boîte à la fois.
+            </h2>
+            <p class="text-base text-muted leading-relaxed">
+              Une boîte de Leitner en 3D à 4 compartiments adaptée à la semaine d’école primaire en France : zéro distracteur, accès élève par QR Code et suivi pédagogique complet pour l’enseignant.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <!-- Porte d'entrée Élève -->
+            <div class="montessori-card rounded-3xl p-6 sm:p-7 flex flex-col justify-between animate-soft">
+              <div>
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-terracottaLight text-terracotta text-xs font-semibold mb-4">
+                  Espace Élève
+                </div>
+                <h3 class="text-xl font-bold text-ink mb-2">Commencer ma séance</h3>
+                <p class="text-sm text-muted mb-5">
+                  ${cloud
+                    ? 'En classe, l’élève scanne son QR Code personnel avec sa tablette ou colle son lien/code élève ci-dessous pour ouvrir sa boîte synchronisée.'
+                    : 'En classe, l’élève scanne simplement son QR Code personnel avec sa tablette. Pour tester tout de suite, choisissez un élève de démonstration :'}
+                </p>
+
+                ${!cloud ? `
+                  <div class="grid grid-cols-2 gap-2.5 mb-5">
+                    ${demoStudents.map((s) => `
+                      <button onclick="startStudentSession('${s.id}')" class="flex items-center justify-between px-3.5 py-3 rounded-2xl border border-wood bg-cream hover:bg-linen hover:border-terracotta/50 transition text-left">
+                        <div>
+                          <div class="font-semibold text-sm text-ink">${escapeHtml(s.firstName)}</div>
+                          <div class="text-[11px] text-muted">Jour ${s.currentCycleDay} / 4</div>
+                        </div>
+                        <span class="text-terracotta font-bold text-lg">→</span>
+                      </button>
+                    `).join('')}
+                  </div>
+                ` : `
+                  <div class="rounded-2xl bg-sageLight/60 border border-sage/30 p-4 mb-5 text-xs text-sage leading-relaxed">
+                    <strong>Base Supabase active :</strong> Les tablettes qui scannent un QR Code imprimé arrivent automatiquement sur la séance de l’élève et enregistrent chaque réponse en direct.
+                  </div>
+                `}
+              </div>
+
+              <div class="pt-4 border-t border-linen">
+                <label class="block text-xs font-medium text-muted mb-1.5">Coller un lien ou un jeton QR élève :</label>
+                <div class="flex gap-2">
+                  <input id="home-token-input" type="text" placeholder="Ex. b4a1e802-..." class="flex-1 px-3 py-2 rounded-xl border border-wood bg-cream text-sm focus:outline-none focus:border-terracotta" />
+                  <button onclick="openSessionFromTokenInput()" class="px-4 py-2 rounded-xl bg-terracotta text-white text-sm font-semibold hover:opacity-90 transition">
+                    Ouvrir
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Porte d'entrée Enseignant -->
+            <div class="montessori-card rounded-3xl p-6 sm:p-7 flex flex-col justify-between animate-soft">
+              <div>
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slateBlueLight text-slateBlue text-xs font-semibold mb-4">
+                  Espace Enseignant
+                </div>
+                <h3 class="text-xl font-bold text-ink mb-2">Piloter ma classe</h3>
+                <p class="text-sm text-muted mb-5">
+                  Inscrivez vos élèves (prénom uniquement), choisissez l’ordre des tables, imprimez tous les QR Codes en une page A4 et suivez les résultats par matrice.
+                </p>
+
+                ${cloud ? (currentTeacher ? `
+                  <div class="mb-5">
+                    <button onclick="AppState.view='teacher'; renderApp();" class="w-full flex items-center justify-between px-4 py-3.5 rounded-2xl border border-sage bg-sageLight/50 hover:bg-sageLight transition text-left">
+                      <div>
+                        <div class="font-semibold text-sm text-ink">${escapeHtml(currentTeacher.name)}</div>
+                        <div class="text-xs text-muted">${escapeHtml(currentTeacher.schoolClass)} • ${getTeacherStudents(currentTeacher.id).length} élèves</div>
+                      </div>
+                      <span class="px-2.5 py-1 rounded-lg bg-sage text-white text-xs font-semibold">Ouvrir</span>
+                    </button>
+                  </div>
+                ` : `
+                  <div class="rounded-2xl bg-cream border border-wood p-4 mb-5 text-xs text-muted leading-relaxed">
+                    Connectez-vous ou créez votre compte professeur pour enregistrer durablement votre classe dans votre base Supabase (<code>eu-west-1</code>).
+                  </div>
+                `) : `
+                  <div class="space-y-2.5 mb-5">
+                    <p class="text-xs font-semibold text-muted uppercase tracking-wide">Accès rapide démo (multi-professeurs) :</p>
+                    ${AppState.teachers.slice(0, 2).map((t) => `
+                      <button onclick="loginTeacherById('${t.id}')" class="w-full flex items-center justify-between px-4 py-3 rounded-2xl border border-wood bg-cream hover:bg-linen hover:border-slateBlue/50 transition text-left">
+                        <div>
+                          <div class="font-semibold text-sm text-ink">${escapeHtml(t.name)}</div>
+                          <div class="text-xs text-muted">${escapeHtml(t.schoolClass)} • ${getTeacherStudents(t.id).length} élèves</div>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg bg-slateBlueLight text-slateBlue text-xs font-semibold">Ouvrir</span>
+                      </button>
+                    `).join('')}
+                  </div>
+                `}
+              </div>
+
+              <button onclick="AppState.view='teacher-auth'; renderApp();" class="w-full py-3.5 rounded-2xl bg-slateBlue text-white font-semibold text-sm hover:opacity-95 transition shadow-sm">
+                Connexion ou créer un compte professeur
+              </button>
+            </div>
+          </div>
+
+          <div class="montessori-card rounded-2xl p-4 sm:p-5">
+            <div class="text-xs font-semibold text-muted uppercase tracking-wide mb-3 text-center">Calendrier des boîtes de Leitner (semaine de 4 jours)</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+              ${[1, 2, 3, 4].map((d) => `
+                <div class="rounded-xl bg-cream border border-wood/70 px-3 py-2.5">
+                  <div class="font-bold text-sm text-ink">Jour ${d}</div>
+                  <div class="text-xs text-muted mt-0.5">${LEITNER_CYCLE_PLAN[d].desc}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </main>
+      `;
+    }
+
+    function openSessionFromTokenInput() {
+      const raw = (document.getElementById('home-token-input')?.value || '').trim();
+      if (!raw) return;
+      let token = raw;
+      const match = raw.match(/[?&]eleve=([^&]+)/);
+      if (match) token = decodeURIComponent(match[1]);
+      openStudentByToken(token);
+    }
+
+    function renderTeacherAuthView() {
+      const cloud = isCloudMode();
+      return `
+        <header class="w-full px-4 sm:px-8 py-5 max-w-5xl mx-auto flex items-center justify-between">
+          <button onclick="AppState.view='home'; renderApp();" class="text-sm font-medium text-muted hover:text-ink flex items-center gap-1.5">
+            ← Retour à l’accueil
+          </button>
+          <span class="text-xs font-semibold ${cloud ? 'text-sage bg-sageLight' : 'text-slateBlue bg-slateBlueLight'} px-3 py-1 rounded-full">
+            ${cloud ? '● Authentification Supabase (UE)' : 'Mode démo local'}
+          </span>
+        </header>
+
+        <main class="flex-1 flex items-center justify-center px-4 py-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl w-full">
+            <!-- Connexion -->
+            <form onsubmit="handleTeacherLoginSubmit(event)" class="montessori-card rounded-3xl p-6 sm:p-7 space-y-4">
+              <h2 class="text-xl font-bold text-ink">Connexion enseignant</h2>
+              <p class="text-xs text-muted">
+                ${cloud
+                  ? 'Connectez-vous avec votre compte enseignant enregistré dans Supabase.'
+                  : 'Comptes démo : <code>claire.martin@ecole.fr</code> ou <code>thomas.bernard@ecole.fr</code> (mot de passe : <code>demo</code>).'}
+              </p>
+              <div>
+                <label class="block text-xs font-semibold text-muted mb-1">Adresse e-mail professionnelle</label>
+                <input id="auth-email" type="email" required value="${cloud ? '' : 'claire.martin@ecole.fr'}" placeholder="prenom.nom@ecole.fr" class="w-full px-3.5 py-2.5 rounded-xl border border-wood bg-cream text-sm focus:outline-none focus:border-slateBlue" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-muted mb-1">Mot de passe</label>
+                <input id="auth-password" type="password" required value="${cloud ? '' : 'demo'}" placeholder="Votre mot de passe" class="w-full px-3.5 py-2.5 rounded-xl border border-wood bg-cream text-sm focus:outline-none focus:border-slateBlue" />
+              </div>
+              <button type="submit" class="w-full py-3 rounded-xl bg-slateBlue text-white font-semibold text-sm hover:opacity-95 transition">
+                Se connecter
+              </button>
+            </form>
+
+            <!-- Inscription nouveau professeur -->
+            <form onsubmit="handleTeacherRegisterSubmit(event)" class="montessori-card rounded-3xl p-6 sm:p-7 space-y-4">
+              <h2 class="text-xl font-bold text-ink">Créer un compte professeur</h2>
+              <p class="text-xs text-muted">Chaque enseignant dispose de sa propre classe cloisonnée (jusqu’à 30+ élèves).</p>
+              <div>
+                <label class="block text-xs font-semibold text-muted mb-1">Nom d’affichage</label>
+                <input id="reg-name" type="text" required placeholder="Ex. Mme Sophie Laurent" class="w-full px-3.5 py-2.5 rounded-xl border border-wood bg-cream text-sm focus:outline-none focus:border-sage" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-muted mb-1">Nom de la classe</label>
+                <input id="reg-class" type="text" required placeholder="Ex. CE2 B — École Jules Ferry" class="w-full px-3.5 py-2.5 rounded-xl border border-wood bg-cream text-sm focus:outline-none focus:border-sage" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-muted mb-1">Adresse e-mail</label>
+                <input id="reg-email" type="email" required placeholder="prenom.nom@ac-academie.fr" class="w-full px-3.5 py-2.5 rounded-xl border border-wood bg-cream text-sm focus:outline-none focus:border-sage" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-muted mb-1">Mot de passe</label>
+                <input id="reg-password" type="password" required minlength="6" placeholder="6 caractères minimum" class="w-full px-3.5 py-2.5 rounded-xl border border-wood bg-cream text-sm focus:outline-none focus:border-sage" />
+              </div>
+              <button type="submit" class="w-full py-3 rounded-xl bg-sage text-white font-semibold text-sm hover:opacity-95 transition">
+                Créer ma classe gratuitement
+              </button>
+            </form>
+          </div>
+        </main>
+      `;
+    }
+
+    function renderStudentView() {
+      const student = getStudentById(AppState.currentStudentId);
+      const sess = AppState.session;
+      if (!student || !sess) return renderHomeView();
+      const counts = getStudentBoxCounts(student.id);
+
+      if (sess.phase === 'finished') {
+        return `
+          <header class="w-full px-4 sm:px-6 py-4 flex items-center justify-between max-w-4xl mx-auto">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-sage text-white flex items-center justify-center font-bold">✓</div>
+              <div>
+                <div class="font-bold text-ink">${escapeHtml(student.firstName)}</div>
+                <div class="text-xs text-muted">Séance du ${sess.planInfo.label} terminée</div>
+              </div>
+            </div>
+            <button onclick="exitStudentView()" class="px-3.5 py-2 rounded-xl border border-wood text-xs font-semibold text-muted hover:bg-linen transition">
+              Quitter
+            </button>
+          </header>
+
+          <main class="flex-1 flex items-center justify-center px-4 py-6">
+            <div class="montessori-card rounded-3xl max-w-xl w-full p-6 sm:p-8 text-center animate-soft">
+              <div class="w-16 h-16 rounded-2xl bg-sageLight text-sage mx-auto flex items-center justify-center text-3xl font-bold mb-4">
+                ✓
+              </div>
+              <h2 class="text-2xl sm:text-3xl font-bold text-ink mb-2">Bravo ${escapeHtml(student.firstName)} !</h2>
+              <p class="text-sm text-muted mb-6">
+                Ta séance d’aujourd’hui est terminée. Tes cartes sont bien rangées dans ta boîte de Leitner${isCloudMode() ? ' et enregistrées pour ta prochaine séance' : ''}.
+              </p>
+
+              <div class="grid grid-cols-3 gap-3 mb-6">
+                <div class="rounded-2xl bg-sageLight/70 p-3.5">
+                  <div class="text-2xl font-bold text-sage">${sess.sessionCorrect}</div>
+                  <div class="text-xs text-muted">Réussies</div>
+                </div>
+                <div class="rounded-2xl bg-terracottaLight/70 p-3.5">
+                  <div class="text-2xl font-bold text-terracotta">${sess.sessionWrong}</div>
+                  <div class="text-xs text-muted">À revoir (Case 1)</div>
+                </div>
+                <div class="rounded-2xl bg-slateBlueLight/70 p-3.5">
+                  <div class="text-2xl font-bold text-slateBlue">Jour ${student.currentCycleDay}</div>
+                  <div class="text-xs text-muted">Prochaine séance</div>
+                </div>
+              </div>
+
+              <div class="mb-6">
+                <p class="text-xs font-semibold text-muted uppercase tracking-wide mb-2">État actuel de ta boîte</p>
+                ${renderBoxCountersHtml(counts)}
+              </div>
+
+              <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                <button onclick="startStudentSession('${student.id}')" class="px-5 py-3 rounded-2xl bg-sage text-white font-semibold text-sm hover:opacity-95 transition">
+                  Commencer la séance suivante (Jour ${student.currentCycleDay})
+                </button>
+                <button onclick="exitStudentView()" class="px-5 py-3 rounded-2xl border border-wood text-ink font-semibold text-sm hover:bg-linen transition">
+                  Retourner à l’accueil
+                </button>
+              </div>
+            </div>
+          </main>
+        `;
+      }
+
+      return `
+        <header class="w-full px-4 sm:px-6 py-3 flex items-center justify-between max-w-7xl mx-auto">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-terracottaLight text-terracotta flex items-center justify-center font-bold text-base">
+              ${escapeHtml(student.firstName.charAt(0).toUpperCase())}
+            </div>
+            <div>
+              <div class="font-bold text-ink text-sm sm:text-base leading-tight">${escapeHtml(student.firstName)}</div>
+              <div class="text-xs text-muted">${sess.planInfo.label} sur 4 • ${sess.planInfo.desc}</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5">
+            <span id="student-progress-badge" class="px-3 py-1.5 rounded-full bg-linen text-ink text-xs font-semibold border border-wood">
+              Carte ${Math.min(sess.currentIndex + 1, sess.queue.length)} sur ${sess.queue.length}
+            </span>
+            <button onclick="exitStudentView()" class="px-3 py-1.5 rounded-xl border border-wood text-xs font-medium text-muted hover:bg-linen transition">
+              Quitter
+            </button>
+          </div>
+        </header>
+
+        <main class="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 pb-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          <section class="lg:col-span-8 montessori-card rounded-3xl p-2.5 sm:p-3.5 flex flex-col justify-between">
+            <div class="flex items-center justify-between px-1.5 mb-1">
+              <span class="text-xs font-semibold text-muted">Ta boîte de Leitner en 3D</span>
+              <span class="text-[11px] text-muted">Fais glisser pour tourner la boîte</span>
+            </div>
+
+            <div id="leitner-canvas-wrap" class="w-full h-[290px] sm:h-[370px] lg:h-[470px] bg-gradient-to-b from-cream to-linen/60 rounded-2xl overflow-hidden"></div>
+
+            <div id="student-box-counters" class="mt-2.5">
+              ${renderBoxCountersHtml(counts)}
+            </div>
+          </section>
+
+          <section id="student-interaction-panel" class="lg:col-span-4 montessori-card rounded-3xl p-4 sm:p-5 flex flex-col justify-center">
+          </section>
+        </main>
+      `;
+    }
+
+    function exitStudentView() {
+      cleanupBox3D();
+      AppState.session = null;
+      AppState.view = AppState.currentTeacherId ? 'teacher' : 'home';
+      renderApp();
+    }
+
+    function renderTeacherView() {
+      const teacher = getCurrentTeacher();
+      if (!teacher) {
+        AppState.view = 'teacher-auth';
+        return renderTeacherAuthView();
+      }
+      const students = getTeacherStudents(teacher.id);
+
+      const tabs = [
+        { id: 'students', label: `Élèves & QR Codes (${students.length})` },
+        { id: 'settings', label: 'Tables & Réglages' },
+        { id: 'results', label: 'Suivi & Résultats' },
+        { id: 'rgpd', label: 'RGPD & Cloud UE' },
+      ];
+
+      let contentHtml = '';
+      if (AppState.teacherTab === 'students') contentHtml = renderTeacherStudentsTab(teacher, students);
+      if (AppState.teacherTab === 'settings') contentHtml = renderTeacherSettingsTab(teacher, students);
+      if (AppState.teacherTab === 'results') contentHtml = renderTeacherResultsTab(teacher, students);
+      if (AppState.teacherTab === 'rgpd') contentHtml = renderTeacherRgpdTab(teacher, students);
+
+      return `
+        <header class="w-full bg-white border-b border-wood no-print">
+          <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-slateBlue text-white flex items-center justify-center font-bold text-lg">×</div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h1 class="font-bold text-ink leading-tight">${escapeHtml(teacher.schoolClass)}</h1>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full font-semibold ${isCloudMode() ? 'bg-sageLight text-sage' : 'bg-ochreLight text-ochre'}">
+                    ${isCloudMode() ? 'Supabase UE' : 'Démo'}
+                  </span>
+                </div>
+                <p class="text-xs text-muted">${escapeHtml(teacher.name)} • ${escapeHtml(teacher.email)}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              ${isCloudMode() ? `
+                <button onclick="refreshTeacherResults()" title="Actualiser les résultats des tablettes" class="px-3 py-2 rounded-xl border border-wood text-xs sm:text-sm font-medium text-ink hover:bg-linen transition">
+                  ↻ Actualiser
+                </button>
+              ` : ''}
+              <button onclick="AppState.view='print-qr'; renderApp();" ${students.length === 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-terracotta text-white text-xs sm:text-sm font-semibold hover:opacity-95 transition ${students.length === 0 ? 'opacity-50 cursor-not-allowed' : ''}">
+                Imprimer tous les QR Codes (A4)
+              </button>
+              <button onclick="logoutTeacher()" class="px-3 py-2 rounded-xl border border-wood text-xs sm:text-sm font-medium text-muted hover:bg-linen transition">
+                Déconnexion
+              </button>
+            </div>
+          </div>
+
+          <div class="max-w-6xl mx-auto px-4 sm:px-6 flex gap-1 overflow-x-auto">
+            ${tabs.map((tab) => `
+              <button onclick="AppState.teacherTab='${tab.id}'; renderApp();" class="px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2 transition ${
+                AppState.teacherTab === tab.id
+                  ? 'border-slateBlue text-slateBlue'
+                  : 'border-transparent text-muted hover:text-ink'
+              }">
+                ${tab.label}
+              </button>
+            `).join('')}
+          </div>
+        </header>
+
+        <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6">
+          ${contentHtml}
+        </main>
+      `;
+    }
+
+    function renderTeacherStudentsTab(teacher, students) {
+      return `
+        <div class="space-y-6 animate-soft">
+          <div class="montessori-card rounded-2xl p-5 flex flex-col md:flex-row items-stretch md:items-end justify-between gap-4">
+            <form onsubmit="addSingleStudent(event)" class="flex-1 flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-end">
+              <div class="flex-1">
+                <label class="block text-xs font-semibold text-muted mb-1">Ajouter un élève (prénom ou pseudo uniquement — RGPD)</label>
+                <input id="new-student-name" type="text" maxlength="30" required placeholder="Ex. Louise ou Élève 14" class="w-full px-3.5 py-2.5 rounded-xl border border-wood bg-cream text-sm focus:outline-none focus:border-slateBlue" />
+              </div>
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-sage text-white text-sm font-semibold hover:opacity-95 transition">
+                + Ajouter
+              </button>
+            </form>
+            <button onclick="openBulkAddModal()" class="px-4 py-2.5 rounded-xl border border-slateBlue text-slateBlue text-sm font-semibold hover:bg-slateBlueLight/60 transition">
+              Coller une liste (jusqu’à 30 élèves)
+            </button>
+          </div>
+
+          ${students.length === 0 ? `
+            <div class="montessori-card rounded-2xl p-10 text-center">
+              <p class="text-base font-semibold text-ink mb-1">Aucun élève inscrit dans cette classe</p>
+              <p class="text-sm text-muted">Ajoutez vos élèves un par un ou collez votre liste de prénoms pour générer instantanément leurs QR Codes.</p>
+            </div>
+          ` : `
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              ${students.map((stu) => {
+                const stats = LeitnerEngine.getStudentStats(stu, AppState.cardsByStudent[stu.id]);
+                return `
+                  <div class="montessori-card rounded-2xl p-4 flex flex-col justify-between gap-3">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <div class="flex items-center gap-2">
+                          <h3 class="font-bold text-ink text-base">${escapeHtml(stu.firstName)}</h3>
+                          ${stu.customSettings ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-ochreLight text-ochre font-semibold">Personnalisé</span>' : ''}
+                        </div>
+                        <p class="text-xs text-muted">Cycle : Jour ${stu.currentCycleDay} / 4 • ${stats.counts[5]} maîtrisée${stats.counts[5] > 1 ? 's' : ''}</p>
+                      </div>
+                      <button onclick="openSingleQRModal('${stu.id}')" class="px-2.5 py-1.5 rounded-lg bg-cream border border-wood text-xs font-semibold text-ink hover:bg-linen transition">
+                        QR Code
+                      </button>
+                    </div>
+
+                    <div class="flex items-center gap-1 h-2 rounded-full overflow-hidden bg-linen">
+                      ${renderMiniProgressBar(stats)}
+                    </div>
+
+                    <div class="flex items-center justify-between pt-2 border-t border-linen gap-2">
+                      <button onclick="startStudentSession('${stu.id}')" class="flex-1 py-2 rounded-xl bg-terracottaLight text-terracotta text-xs font-semibold hover:bg-terracotta hover:text-white transition">
+                        Ouvrir sa séance
+                      </button>
+                      <button onclick="regenerateStudentQR('${stu.id}')" title="Régénérer le QR Code" class="px-2.5 py-2 rounded-xl border border-wood text-xs text-muted hover:text-ink hover:bg-linen transition">
+                        ↻ QR
+                      </button>
+                      <button onclick="deleteStudent('${stu.id}')" title="Supprimer l'élève" class="px-2.5 py-2 rounded-xl border border-wood text-xs text-terracotta hover:bg-terracottaLight transition">
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderMiniProgressBar(stats) {
+      const total = Math.max(1, stats.totalCards);
+      return [5, 4, 3, 2, 1].map((box) => {
+        const pct = (stats.counts[box] / total) * 100;
+        if (pct <= 0) return '';
+        return `<div style="width:${pct}%; background:${BOX_META[box].hex}" class="h-full"></div>`;
+      }).join('');
+    }
+
+    function renderTeacherSettingsTab(teacher, students) {
+      const isDiff = Boolean(AppState.differentiationStudentId);
+      const diffStudent = isDiff ? getStudentById(AppState.differentiationStudentId) : null;
+      const settings = isDiff && diffStudent
+        ? (diffStudent.customSettings || teacher.defaultSettings)
+        : teacher.defaultSettings;
+
+      const activeOrdered = settings.order.filter((t) => settings.tables.includes(t));
+
+      return `
+        <div class="space-y-6 animate-soft">
+          <div class="montessori-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="font-bold text-ink text-base">Cible des réglages pédagogiques</h2>
+              <p class="text-xs text-muted">Configurez les règles communes de la classe ou personnalisez le parcours d’un élève précis.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <select onchange="AppState.differentiationStudentId = this.value || null; renderApp();" class="px-3.5 py-2.5 rounded-xl border border-wood bg-cream text-sm font-medium text-ink focus:outline-none">
+                <option value="">Toute la classe (réglages communs)</option>
+                ${students.map((s) => `
+                  <option value="${s.id}" ${AppState.differentiationStudentId === s.id ? 'selected' : ''}>
+                    Élève : ${escapeHtml(s.firstName)} ${s.customSettings ? '(personnalisé)' : ''}
+                  </option>
+                `).join('')}
+              </select>
+              ${diffStudent && diffStudent.customSettings ? `
+                <button onclick="resetStudentDifferentiation('${diffStudent.id}')" class="px-3 py-2.5 rounded-xl border border-terracotta/40 text-terracotta text-xs font-semibold hover:bg-terracottaLight transition">
+                  Réinitialiser
+                </button>
+              ` : ''}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="space-y-6">
+              <div class="montessori-card rounded-2xl p-5">
+                <h3 class="font-bold text-ink mb-1">1. Tables à réviser</h3>
+                <p class="text-xs text-muted mb-4">Activez ou désactivez les tables de multiplication souhaitées (de 1 à 10).</p>
+                <div class="grid grid-cols-5 gap-2.5">
+                  ${[1,2,3,4,5,6,7,8,9,10].map((num) => {
+                    const active = settings.tables.includes(num);
+                    return `
+                      <button onclick="toggleTableSetting(${num})" class="py-3 rounded-xl font-bold text-base border transition ${
+                        active
+                          ? 'bg-sage text-white border-sage shadow-sm'
+                          : 'bg-cream text-muted border-wood hover:bg-linen'
+                      }">
+                        × ${num}
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+
+              <div class="montessori-card rounded-2xl p-5">
+                <div class="flex items-center justify-between mb-2">
+                  <h3 class="font-bold text-ink">2. Nouvelles cartes par jour</h3>
+                  <span id="daily-quota-badge" class="px-3 py-1 rounded-full bg-terracottaLight text-terracotta font-bold text-sm">
+                    ${settings.dailyNewCards} carte${settings.dailyNewCards > 1 ? 's' : ''} / jour
+                  </span>
+                </div>
+                <p class="text-xs text-muted mb-4">Nombre exact de nouvelles multiplications introduites à chaque séance dans la Case 1.</p>
+                <input type="range" min="1" max="10" value="${settings.dailyNewCards}" oninput="previewDailyQuota(this.value)" onchange="setDailyQuota(this.value)" class="w-full accent-[#C86D51] cursor-pointer" />
+                <div class="flex justify-between text-[11px] text-muted mt-1">
+                  <span>1 (rythme très doux)</span>
+                  <span>5 (standard)</span>
+                  <span>10 (intensif)</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="montessori-card rounded-2xl p-5">
+              <h3 class="font-bold text-ink mb-1">3. Ordre d’apprentissage des tables</h3>
+              <p class="text-xs text-muted mb-4">Glissez-déposez ou utilisez les flèches pour définir l’ordre exact d’introduction des nouvelles cartes.</p>
+
+              <div class="space-y-2">
+                ${activeOrdered.map((tableNum, idx) => `
+                  <div draggable="true" ondragstart="onTableDragStart(${tableNum})" ondragover="event.preventDefault()" ondrop="onTableDrop(${tableNum})" class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-cream border border-wood cursor-grab active:cursor-grabbing">
+                    <div class="flex items-center gap-3">
+                      <span class="w-6 h-6 rounded-lg bg-slateBlueLight text-slateBlue text-xs font-bold flex items-center justify-center">${idx + 1}</span>
+                      <span class="font-semibold text-sm text-ink">Table de ${tableNum}</span>
+                      <span class="text-xs text-muted">(${tableNum}×1 à ${tableNum}×10)</span>
+                    </div>
+                    <div class="flex items-center gap-1">
+                      <button onclick="moveTableOrder(${tableNum}, -1)" ${idx === 0 ? 'disabled' : ''} class="w-8 h-8 rounded-lg border border-wood bg-white text-ink text-xs font-bold hover:bg-linen disabled:opacity-35">↑</button>
+                      <button onclick="moveTableOrder(${tableNum}, 1)" ${idx === activeOrdered.length - 1 ? 'disabled' : ''} class="w-8 h-8 rounded-lg border border-wood bg-white text-ink text-xs font-bold hover:bg-linen disabled:opacity-35">↓</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTeacherResultsTab(teacher, students) {
+      const selectedStudent = AppState.selectedResultStudentId
+        ? getStudentById(AppState.selectedResultStudentId)
+        : (students[0] || null);
+
+      let totalMastered = 0;
+      let totalAttempts = 0;
+      let totalErrors = 0;
+      students.forEach((s) => {
+        const st = LeitnerEngine.getStudentStats(s, AppState.cardsByStudent[s.id]);
+        totalMastered += st.counts[5];
+        totalAttempts += st.attempts;
+        totalErrors += st.errors;
+      });
+      const classRate = totalAttempts > 0 ? Math.round(((totalAttempts - totalErrors) / totalAttempts) * 100) : null;
+
+      return `
+        <div class="space-y-6 animate-soft">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="montessori-card rounded-2xl p-4">
+              <div class="text-xs font-semibold text-muted">Élèves suivis</div>
+              <div class="text-2xl font-bold text-ink mt-1">${students.length}</div>
+            </div>
+            <div class="montessori-card rounded-2xl p-4">
+              <div class="text-xs font-semibold text-muted">Cartes maîtrisées (classe)</div>
+              <div class="text-2xl font-bold text-sage mt-1">${totalMastered}</div>
+            </div>
+            <div class="montessori-card rounded-2xl p-4">
+              <div class="text-xs font-semibold text-muted">Taux de réussite moyen</div>
+              <div class="text-2xl font-bold text-slateBlue mt-1">${classRate !== null ? classRate + ' %' : '—'}</div>
+            </div>
+          </div>
+
+          <div class="montessori-card rounded-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-linen flex items-center justify-between">
+              <h3 class="font-bold text-ink">Avancement de la classe</h3>
+              <span class="text-xs text-muted">Cliquez sur un élève pour voir sa matrice des tables</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-cream text-xs text-muted uppercase">
+                    <th class="py-3 px-4">Élève</th>
+                    <th class="py-3 px-3 text-center">Case 1</th>
+                    <th class="py-3 px-3 text-center">Case 2</th>
+                    <th class="py-3 px-3 text-center">Case 3</th>
+                    <th class="py-3 px-3 text-center">Case 4</th>
+                    <th class="py-3 px-3 text-center">Maîtrisées</th>
+                    <th class="py-3 px-3 text-center">Réussite</th>
+                    <th class="py-3 px-4">Dernière séance</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-linen">
+                  ${students.map((s) => {
+                    const st = LeitnerEngine.getStudentStats(s, AppState.cardsByStudent[s.id]);
+                    const isSel = selectedStudent && selectedStudent.id === s.id;
+                    return `
+                      <tr onclick="AppState.selectedResultStudentId='${s.id}'; renderApp();" class="cursor-pointer transition ${isSel ? 'bg-slateBlueLight/45' : 'hover:bg-cream'}">
+                        <td class="py-3 px-4 font-semibold text-ink">${escapeHtml(s.firstName)}</td>
+                        <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded-md border ${BOX_META[1].bg} ${BOX_META[1].text} ${BOX_META[1].border} font-semibold text-xs">${st.counts[1]}</span></td>
+                        <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded-md border ${BOX_META[2].bg} ${BOX_META[2].text} ${BOX_META[2].border} font-semibold text-xs">${st.counts[2]}</span></td>
+                        <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded-md border ${BOX_META[3].bg} ${BOX_META[3].text} ${BOX_META[3].border} font-semibold text-xs">${st.counts[3]}</span></td>
+                        <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded-md border ${BOX_META[4].bg} ${BOX_META[4].text} ${BOX_META[4].border} font-semibold text-xs">${st.counts[4]}</span></td>
+                        <td class="py-3 px-3 text-center font-bold text-sage">${st.counts[5]}</td>
+                        <td class="py-3 px-3 text-center font-semibold text-ink">${st.successRate !== null ? st.successRate + ' %' : '—'}</td>
+                        <td class="py-3 px-4 text-xs text-muted">${formatDateFr(s.lastSessionDate)}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          ${selectedStudent ? renderStudentDetailMatrix(selectedStudent) : ''}
+        </div>
+      `;
+    }
+
+    function renderStudentDetailMatrix(student) {
+      const cardsMap = AppState.cardsByStudent[student.id] || {};
+      const stats = LeitnerEngine.getStudentStats(student, cardsMap);
+
+      const cellColor = (box) => {
+        if (!box) return 'bg-cream text-muted/40 border-wood/40';
+        if (box === 5) return 'bg-sage text-white border-sage font-bold';
+        return `${BOX_META[box].bg} ${BOX_META[box].text} ${BOX_META[box].border} font-bold`;
+      };
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-8 montessori-card rounded-2xl p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 class="font-bold text-ink">Matrice des tables — ${escapeHtml(student.firstName)}</h3>
+                <p class="text-xs text-muted">Chaque case indique le compartiment actuel de la multiplication.</p>
+              </div>
+              <div class="flex flex-wrap gap-1.5 text-[11px]">
+                <span class="px-2 py-0.5 rounded border ${BOX_META[1].bg} ${BOX_META[1].text} ${BOX_META[1].border} font-semibold">Case 1</span>
+                <span class="px-2 py-0.5 rounded border ${BOX_META[2].bg} ${BOX_META[2].text} ${BOX_META[2].border} font-semibold">Case 2</span>
+                <span class="px-2 py-0.5 rounded border ${BOX_META[3].bg} ${BOX_META[3].text} ${BOX_META[3].border} font-semibold">Case 3</span>
+                <span class="px-2 py-0.5 rounded border ${BOX_META[4].bg} ${BOX_META[4].text} ${BOX_META[4].border} font-semibold">Case 4</span>
+                <span class="px-2 py-0.5 rounded bg-sage text-white font-semibold">Maîtrisée</span>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full border-separate border-spacing-1 text-center text-xs">
+                <thead>
+                  <tr>
+                    <th class="p-1.5 text-muted">×</th>
+                    ${[1,2,3,4,5,6,7,8,9,10].map((b) => `<th class="p-1.5 font-bold text-ink">${b}</th>`).join('')}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${[1,2,3,4,5,6,7,8,9,10].map((a) => `
+                    <tr>
+                      <th class="p-1.5 font-bold text-ink bg-linen rounded-md">${a}</th>
+                      ${[1,2,3,4,5,6,7,8,9,10].map((b) => {
+                        const c = cardsMap[`${a}x${b}`];
+                        const box = c ? c.box : 0;
+                        const label = box === 5 ? '✓' : (box ? `C${box}` : '·');
+                        return `<td title="${a} × ${b} = ${a*b}${c ? ' (' + BOX_META[box].name + ', ' + c.errors + ' erreur(s))' : ' (non vue)'}" class="p-1.5 rounded-md border ${cellColor(box)}">${label}</td>`;
+                      }).join('')}
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="lg:col-span-4 montessori-card rounded-2xl p-5 flex flex-col justify-between">
+            <div>
+              <h3 class="font-bold text-ink mb-1">Points d’attention</h3>
+              <p class="text-xs text-muted mb-4">Multiplications ayant généré le plus d’erreurs pour ${escapeHtml(student.firstName)}.</p>
+
+              ${stats.difficult.length === 0 ? `
+                <div class="rounded-xl bg-sageLight/60 p-4 text-xs text-sage font-medium">
+                  Aucune difficulté particulière détectée pour le moment.
+                </div>
+              ` : `
+                <div class="space-y-2">
+                  ${stats.difficult.map((c) => `
+                    <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-cream border border-wood">
+                      <span class="font-bold text-ink text-sm">${c.factorA} × ${c.factorB} = ${c.factorA * c.factorB}</span>
+                      <span class="text-xs font-semibold text-terracotta">${c.errors} erreur${c.errors > 1 ? 's' : ''} (Case ${c.box})</span>
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+            </div>
+
+            <button onclick="startStudentSession('${student.id}')" class="mt-5 w-full py-2.5 rounded-xl bg-slateBlue text-white text-xs font-semibold hover:opacity-95 transition">
+              Lancer une séance pour ${escapeHtml(student.firstName)}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTeacherRgpdTab(teacher, students) {
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-soft">
+          <div class="montessori-card rounded-2xl p-6 space-y-5">
+            <div>
+              <span class="inline-block px-3 py-1 rounded-full bg-sageLight text-sage text-xs font-semibold mb-2">Conformité RGPD / CNIL</span>
+              <h3 class="text-lg font-bold text-ink">Protection des données élèves</h3>
+            </div>
+            <ul class="space-y-2.5 text-sm text-muted">
+              <li><strong class="text-ink">Minimisation :</strong> Prénom ou pseudonyme uniquement, aucun nom de famille, aucun e-mail enfant.</li>
+              <li><strong class="text-ink">Zéro pistage :</strong> Aucun cookie publicitaire, aucun outil d’analyse tiers, QR Codes générés 100 % localement.</li>
+              <li><strong class="text-ink">Cloisonnement :</strong> Politiques RLS en base de données + fonctions RPC sécurisées par UUID pour les élèves.</li>
+              <li><strong class="text-ink">Hébergement UE :</strong> Base Supabase configurée en Union Européenne (<code>eu-west-1</code> Irlande / Paris / Francfort).</li>
+            </ul>
+
+            <div class="pt-4 border-t border-linen space-y-3">
+              <h4 class="text-xs font-bold uppercase tracking-wide text-muted">Gestion du cycle de vie (droit à l’effacement)</h4>
+              <button onclick="resetWholeClass()" class="w-full py-3 rounded-xl border border-terracotta text-terracotta font-semibold text-sm hover:bg-terracottaLight transition">
+                Réinitialiser toute la classe (fin d’année scolaire)
+              </button>
+              <button onclick="deleteTeacherAccount()" class="w-full py-3 rounded-xl bg-terracotta text-white font-semibold text-sm hover:opacity-95 transition">
+                Supprimer mon compte enseignant et toutes mes données
+              </button>
+            </div>
+          </div>
+
+          <div class="montessori-card rounded-2xl p-6 space-y-4">
+            <div>
+              <span class="inline-block px-3 py-1 rounded-full bg-slateBlueLight text-slateBlue text-xs font-semibold mb-2">Production gratuite</span>
+              <h3 class="text-lg font-bold text-ink">Connexion Supabase (Union Européenne)</h3>
+              <p class="text-xs text-muted mt-1">
+                ${isCloudMode()
+                  ? 'Votre application est actuellement connectée en direct à Supabase : toutes les actions et réponses élèves sont sauvegardées en base de données.'
+                  : 'Actuellement en mode démonstration en mémoire. Renseignez votre clé publique (Publishable / anon key) pour activer les vraies lectures et écritures.'}
+              </p>
+            </div>
+
+            <form onsubmit="connectSupabaseFromSettingsForm(event)" class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-muted mb-1">Project URL Supabase</label>
+                <input id="sb-url" type="url" value="${escapeHtml(AppState.supabaseConfig.url || SUPABASE_CONFIG.url)}" placeholder="https://avypoirrwuhritmaqlyv.supabase.co" class="w-full px-3.5 py-2.5 rounded-xl border border-wood bg-cream text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-muted mb-1">Clé publique (Publishable key ou anon key)</label>
+                <input id="sb-key" type="password" value="${escapeHtml(AppState.supabaseConfig.anonKey)}" placeholder="sb_publishable_... ou eyJhbGci..." class="w-full px-3.5 py-2.5 rounded-xl border border-wood bg-cream text-sm" />
+              </div>
+              <button type="submit" class="w-full py-3 rounded-xl bg-slateBlue text-white font-semibold text-sm hover:opacity-95 transition">
+                ${isCloudMode() ? 'Mettre à jour la connexion Supabase UE' : 'Activer la connexion Supabase UE'}
+              </button>
+            </form>
+
+            ${isCloudMode() ? `
+              <div class="rounded-xl bg-sageLight p-3 text-xs font-semibold text-sage flex items-center justify-between gap-2">
+                <span>● Lectures et écritures actives sur Supabase (UE)</span>
+                <button onclick="disconnectSupabaseToDemo()" class="underline text-ink/70 hover:text-ink">Quitter</button>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPrintQRView() {
+      const teacher = getCurrentTeacher();
+      if (!teacher) return renderHomeView();
+      const students = getTeacherStudents(teacher.id);
+
+      return `
+        <div class="no-print sticky top-0 z-20 bg-white border-b border-wood px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+          <div class="flex items-center gap-3">
+            <button onclick="AppState.view='teacher'; renderApp();" class="px-3.5 py-2 rounded-xl border border-wood text-sm font-semibold text-ink hover:bg-linen transition">
+              ← Retour à la classe
+            </button>
+            <div>
+              <h2 class="font-bold text-ink text-sm sm:text-base">Planche d’impression A4 — ${students.length} QR Code${students.length > 1 ? 's' : ''}</h2>
+              <p class="text-xs text-muted">Découpez suivant les pointillés et collez dans le cahier de chaque élève.</p>
+            </div>
+          </div>
+          <button onclick="window.print()" class="px-5 py-2.5 rounded-xl bg-terracotta text-white text-sm font-semibold hover:opacity-95 transition shadow-sm">
+            Imprimer toute la classe (A4)
+          </button>
+        </div>
+
+        <main class="print-only-container max-w-5xl mx-auto w-full p-4 sm:p-8">
+          <div class="mb-4 text-center">
+            <h1 class="text-lg font-bold text-ink">Atelier Leitner — ${escapeHtml(teacher.schoolClass)}</h1>
+            <p class="text-xs text-muted">Scanne ton QR Code pour ouvrir ta boîte de multiplication personnelle</p>
+          </div>
+
+          <div class="qr-print-grid grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            ${students.map((stu) => `
+              <div class="qr-print-card bg-white border-2 border-dashed border-woodDark rounded-2xl p-4 flex flex-col items-center text-center">
+                <div class="text-xs font-semibold text-muted mb-1">${escapeHtml(teacher.schoolClass)}</div>
+                <div class="text-lg font-bold text-ink mb-3">${escapeHtml(stu.firstName)}</div>
+                <div id="print-qr-${stu.id}" class="p-2 bg-white rounded-xl border border-linen mb-2"></div>
+                <div class="text-[10px] text-muted">Tables de multiplication • Boîte Leitner</div>
+              </div>
+            `).join('')}
+          </div>
+        </main>
+      `;
+    }
+
+    // --------------------------------------------------------------------------
+    // 8. RENDU GLOBAL & INITIALISATION AU CHARGEMENT
+    // --------------------------------------------------------------------------
+
+    function renderApp() {
+      const appEl = document.getElementById('app');
+      if (!appEl) return;
+
+      if (AppState.isLoading) {
+        appEl.innerHTML = `
+          <div class="flex-1 flex flex-col items-center justify-center p-8 text-center">
+            <div class="w-10 h-10 rounded-full border-4 border-wood border-t-slateBlue animate-spin mb-3"></div>
+            <p class="text-sm font-semibold text-ink">Synchronisation avec Supabase (UE)…</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (AppState.view !== 'student') {
+        cleanupBox3D();
+      }
+
+      if (AppState.view === 'home') {
+        appEl.innerHTML = renderHomeView();
+      } else if (AppState.view === 'teacher-auth') {
+        appEl.innerHTML = renderTeacherAuthView();
+      } else if (AppState.view === 'teacher') {
+        appEl.innerHTML = renderTeacherView();
+      } else if (AppState.view === 'print-qr') {
+        appEl.innerHTML = renderPrintQRView();
+        const teacher = getCurrentTeacher();
+        if (teacher) {
+          getTeacherStudents(teacher.id).forEach((stu) => {
+            const slot = document.getElementById(`print-qr-${stu.id}`);
+            renderQRCodeInto(slot, getStudentAccessUrl(stu.qrToken), 132);
+          });
+        }
+      } else if (AppState.view === 'student') {
+        appEl.innerHTML = renderStudentView();
+        if (AppState.session && AppState.session.phase !== 'finished') {
+          updateStudentResponseUI();
+          const canvasWrap = document.getElementById('leitner-canvas-wrap');
+          if (canvasWrap) {
+            cleanupBox3D();
+            activeBox3D = new LeitnerBox3D(canvasWrap);
+            setTimeout(() => {
+              launchCurrentCardAnimation();
+            }, 180);
+          }
+        }
+      }
+    }
+
+    async function bootApp() {
+      // 1. Initialisation automatique de Supabase si configuré dans SUPABASE_CONFIG ou en session
+      let cfgUrl = SUPABASE_CONFIG.url;
+      let cfgKey = SUPABASE_CONFIG.anonKey;
+      try {
+        if (!cfgKey) {
+          cfgUrl = sessionStorage.getItem('leitner_sb_url') || cfgUrl;
+          cfgKey = sessionStorage.getItem('leitner_sb_key') || '';
+        }
+      } catch (e) { /* ignore sandbox */ }
+
+      if (cfgUrl && cfgKey) {
+        initSupabaseClient(cfgUrl, cfgKey, false);
+        AppState.teachers = [];
+        AppState.students = [];
+        AppState.cardsByStudent = {};
+      }
+
+      // 2. Détection d'un QR Code élève dans l'URL (?eleve=<uuid>)
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const tokenFromUrl = params.get('eleve');
+        if (tokenFromUrl) {
+          await openStudentByToken(tokenFromUrl);
+          return;
+        }
+      } catch (e) {
+        console.warn('Lecture paramètre URL ignorée :', e);
+      }
+
+      // 3. Si Supabase est connecté, restaure automatiquement la session enseignant active
+      if (isCloudMode()) {
+        try {
+          const { data } = await getSb().auth.getSession();
+          if (data && data.session && data.session.user) {
+            const ok = await loadTeacherCloudData(data.session.user);
+            if (ok) {
+              AppState.view = 'teacher';
+              renderApp();
+              return;
+            }
+          }
+        } catch (e) {
+          console.warn('Restauration session Supabase ignorée :', e);
+        }
+      }
+
+      renderApp();
+    }
+
+    if (document.readyState === 'complete') {
+      bootApp();
+    } else {
+      window.addEventListener('load', bootApp);
+    }
+  </script>
+</body>
+</html>
